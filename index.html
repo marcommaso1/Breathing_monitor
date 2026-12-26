@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor respiro</title>
+<style>
+:root{color-scheme:light;--piano:#f5f5f4;--sup:#fff;--testo:#191919;--testo2:#666;--linea:#e2e2e0;--serie:#257de0;--ok:#0aac23;--att:#fbb315;--err:#dc3c3d;--bott:#1b64be}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--piano:#111;--sup:#191919;--testo:#efefef;--testo2:#9c9c9c;--linea:#333;--serie:#338ced;--bott:#2370cd}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--piano);color:var(--testo);font:15px/1.45 system-ui,"Segoe UI",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:16px;display:grid;gap:14px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+h1{font-size:20px;margin:0 auto 0 0}h2{font-size:16px;margin:0 0 8px}h3{font-size:15px;margin:0 0 4px}
+.scheda{background:var(--sup);border:1px solid var(--linea);border-radius:10px;padding:14px;min-width:0}
+button{font:inherit;padding:7px 13px;border-radius:7px;border:1px solid var(--linea);background:var(--sup);color:var(--testo);cursor:pointer}
+button.pr{background:var(--bott);border-color:var(--bott);color:#fff}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--serie);outline-offset:2px}
+input,select{font:inherit;padding:6px 8px;border:1px solid var(--linea);border-radius:7px;background:var(--sup);color:var(--testo);min-width:0}
+.num{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.num .v{font-size:40px;font-weight:600;line-height:1.1;white-space:nowrap}.num small{font-size:15px;font-weight:400;color:var(--testo2)}
+.et,.nota{color:var(--testo2);font-size:13.5px}.nota{margin:4px 0}
+canvas{display:block;width:100%;height:340px}
+.riga{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.stato::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--testo2)}
+.stato.ok::before{background:var(--ok)}.stato.att::before{background:var(--att);border-radius:2px}.stato.err::before{background:var(--err);border-radius:0;transform:rotate(45deg)}
+.due{display:grid;grid-template-columns:3fr 2fr;gap:14px;align-items:start}
+.passo{border-top:1px solid var(--linea);padding:12px 0}.passo:first-of-type{border-top:0;padding-top:0}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:4px 6px;border-bottom:1px solid var(--linea)}th{font-weight:500;color:var(--testo2);font-size:13px}
+.avviso{border-left:4px solid var(--att)}
+[hidden]{display:none!important}
+@media (max-width:820px){.due{grid-template-columns:1fr}.num{grid-template-columns:repeat(2,1fr)}.num .v{font-size:32px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Monitor respiro <small class="et">versione 5</small></h1>
+  <span id="stato" class="stato" role="status">Non collegato</span>
+  <span id="batteria" class="et" role="status" hidden><svg width="26" height="13" viewBox="0 0 26 13" aria-hidden="true" style="vertical-align:-2px"><rect x=".75" y=".75" width="21.5" height="11.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="23.5" y="4" width="2" height="5" rx="1" fill="currentColor"/><rect id="batPieno" x="3" y="3" width="17" height="7" rx="1"/></svg> <span id="batTesto"></span></span>
+  <button id="bBle" class="pr">Collega Bluetooth</button>
+  <button id="bUsb">Collega USB</button>
+  <button id="bDemo">Dimostrazione</button>
+  <button id="bStacca" hidden>Scollega</button>
+</header>
+
+<div id="recupero" class="scheda avviso" hidden>
+  <span id="recuperoTesto"></span>
+  <div class="riga"><button id="bRecupera" class="pr">Recupera e scarica</button><button id="bButta">Elimina</button></div>
+</div>
+<div id="avviso" class="scheda avviso" role="alert" hidden></div>
+
+<section class="scheda num" aria-label="Valori in tempo reale">
+  <div><div class="et">Frequenza respiratoria</div><div class="v"><span id="vFr">–</span> <small>atti/min</small></div><div class="et" id="nFr">media ultimi 5 respiri</div></div>
+  <div><div class="et">Ampiezza, ultimo respiro</div><div class="v"><span id="vAmp">–</span> <small>a.u.</small></div><div class="et" id="nAmp">massimo meno minimo del respiro</div></div>
+  <div><div class="et">Ampiezza, ultimi 5 respiri</div><div class="v"><span id="vAmp5">–</span> <small>a.u.</small></div><div class="et" id="nRif">riferimento non misurato</div></div>
+  <div><div class="et">Inspirazione / espirazione</div><div class="v"><span id="vTi">–</span> <small>s</small></div><div class="et" id="nN">0 respiri contati</div></div>
+</section>
+
+<section class="scheda">
+  <div class="riga" style="margin-top:0"><h2 style="margin:0 auto 0 0">Onda respiratoria addominale, ultimo minuto</h2>
+    <span class="et">● massimo &nbsp; ○ minimo</span><span class="et" id="lettura"></span></div>
+  <canvas id="tela" role="img" aria-label="Tracciato dell'espansione addominale; verso l'alto è inspirazione. I valori di ogni respiro sono nella tabella."></canvas>
+</section>
+
+<div class="due">
+<section class="scheda">
+  <h2>Taratura</h2>
+  <div class="passo">
+    <h3>1. Zero del sensore</h3>
+    <div id="sZero" class="stato">Da fare</div>
+    <p class="nota">Allontana il magnete di almeno 10 cm dal sensore e tieni tutto fermo. Va rifatto se cambi sensore o fascia.</p>
+    <div class="riga"><button id="bZero">Misura lo zero (5 s)</button></div>
+    <details><summary>Il magnete è già incollato</summary>
+      <p class="nota">Con la fascia tolta, tendi l'elastico e misura con un righello la distanza tra sensore e magnete. Registra almeno 3 distanze diverse, per esempio 10, 13 e 16 mm.</p>
+      <div class="riga"><label>Distanza <input id="iDist" type="number" min="4" max="35" step="0.5" value="10" style="width:80px"> mm</label>
+        <button id="bPunto">Registra punto (3 s)</button><button id="bFit">Calcola</button><button id="bPuntiVia">Azzera punti</button></div>
+      <div id="punti" class="nota"></div>
+    </details>
+  </div>
+  <div class="passo">
+    <h3>2. Tensione della fascia</h3>
+    <div id="sTens" class="stato">In attesa del segnale</div>
+    <p class="nota">Con la fascia indossata, a riposo. Poi inspira: la linea deve salire. Se scende, premi Inverti.</p>
+    <div class="riga"><button id="bInv">Inverti il verso</button><span id="sInv" class="et"></span></div>
+  </div>
+  <div class="passo">
+    <h3>3. Respiro tranquillo di riferimento</h3>
+    <div id="sRif" class="stato">Da fare</div>
+    <p class="nota">Un minuto di respiro spontaneo, contando gli atti a mano. Va rifatto per ogni persona e ogni volta che la fascia viene spostata.</p>
+    <div class="riga"><button id="bRif">Misura (60 s)</button></div>
+  </div>
+</section>
+
+<div style="display:grid;gap:14px">
+<section class="scheda">
+  <h2>Registrazione</h2>
+  <div class="riga"><label>Codice <input id="iCodice" placeholder="es. S01" maxlength="30" style="width:130px"></label>
+    <button id="bReg" class="pr" disabled>Registra</button></div>
+  <div id="sReg" class="stato">Ferma</div>
+  <p class="nota">Usa un codice, non il nome della persona.</p>
+  <div class="riga"><input id="iEvento" placeholder="es. mani addome" maxlength="60" style="flex:1"><button id="bEvento" disabled>Segna evento</button></div>
+  <div class="riga" id="scarichi" hidden><button id="bGrezzo">Scarica tracciato</button><button id="bRespiri">Scarica respiri</button></div>
+</section>
+<section class="scheda">
+  <h2>Ultimi respiri</h2>
+  <table><thead><tr><th>Fine, s</th><th>Atti/min</th><th>Ampiezza</th><th>Insp. s</th><th>Esp. s</th></tr></thead><tbody id="tab"></tbody></table>
+</section>
+</div>
+</div>
+<section class="scheda">
+  <h2>Prova della distanza</h2>
+  <p class="nota">Prima fai lo zero. Poi fissa il magnete con il nastro, indossa la fascia e avvia: 40 s di respiro tranquillo, poi 20 s con due respiri profondi. Ripeti per ogni distanza e sede.</p>
+  <div class="riga"><label>Sede <select id="iSede"><option>torace</option><option>addome</option></select></label>
+    <label>Distanza a fascia non tesa <input id="iProva" type="number" min="3" max="20" step="0.5" value="5" style="width:80px"> mm</label>
+    <button id="bProva" class="pr">Avvia prova (60 s)</button><button id="bCopia">Copia tabella</button><button id="bViaProve">Cancella prove</button></div>
+  <div id="sProva" class="stato" role="status">Nessuna prova in corso</div>
+  <div style="overflow-x:auto"><table><thead><tr><th>Sede</th><th>Distanza, mm</th><th>Respiro, mV</th><th>Rumore, mV</th><th>Respiro / rumore</th><th>Max dallo zero, mV</th><th>Allungamento, %</th><th>Profondo, mV</th><th>Esito</th></tr></thead><tbody id="tProve"></tbody></table></div>
+  <p id="migliore" class="nota"></p>
+</section>
+</main>
+
+<script id="nucleo">
+"use strict";
+// ---------- Calcoli: nessun riferimento alla pagina, cosi' si possono provare da soli ----------
+const FC = 100;                              // misure al secondo
+const SERVIZIO = "7a0b0001-5e1f-4c3a-9d52-3f6c1a7e2b10", DATI = "7a0b0002-5e1f-4c3a-9d52-3f6c1a7e2b10";
+const ERRORE = -32768, MV_PASSO = 0.125;
+const K_TEORICA = 0.92;                      // mV/G: 1,4 mV/G a 5 V riportati a 3,3 V
+
+// Campo in gauss sull'asse di un magnete N45 Ø 4 x 10 mm, a d millimetri dalla faccia.
+function campo(d) { const R = 2, L = 10, Br = 13300;
+  return Br / 2 * ((d + L) / Math.hypot(d + L, R) - d / Math.hypot(d, R)); }
+const TAB_D = [], TAB_B = [];
+for (let d = 2; d <= 45; d += 0.05) { TAB_D.push(d); TAB_B.push(campo(d)); }
+
+// Da millivolt a espansione (a.u.). Si inverte la legge del magnete per avere la distanza, poi
+// si passa all'allungamento: 1 a.u. = circa 1% di allungamento dell'elastico tra sensore e magnete.
+// Un elastico si allunga in proporzione alla sua lunghezza, quindi lo stesso respiro muove di piu'
+// un magnete lontano: in percentuale il numero resta confrontabile.
+function espansione(mV, cal) {
+  const b = Math.abs(mV - cal.zero) / cal.k;
+  let a = 0, z = TAB_B.length - 1;           // TAB_B e' decrescente
+  let d;
+  if (b >= TAB_B[0]) d = TAB_D[0]; else if (b <= TAB_B[z]) d = TAB_D[z];
+  else { while (z - a > 1) { const m = (a + z) >> 1; if (TAB_B[m] > b) a = m; else z = m; }
+    d = TAB_D[a] + (TAB_D[z] - TAB_D[a]) * (TAB_B[a] - b) / (TAB_B[a] - TAB_B[z]); }
+  const u = 100 * Math.log(d / 5); return cal.inverti ? -u : u;
+}
+
+// Zero e sensibilita' da distanze misurate col righello: retta mV = zero + k * campo(d).
+function daRighello(punti) {
+  const n = punti.length, x = punti.map(p => campo(p.d)), y = punti.map(p => p.mV);
+  const mx = x.reduce((s, v) => s + v, 0) / n, my = y.reduce((s, v) => s + v, 0) / n;
+  let sxy = 0, sxx = 0; for (let i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; }
+  const k = sxy / sxx; return { zero: my - k * mx, k: Math.abs(k) };
+}
+
+const mediana = v => { if (!v.length) return NaN; const s = [...v].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const media = v => v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN;
+
+// Filtro di Savitzky-Golay, finestra 1 s, ordine 2, come in Carmo et al. 2024.
+const M = 50, SG = (() => { const c = []; for (let j = -M; j <= M; j++)
+  c.push(3 * (3 * M * M + 3 * M - 1 - 5 * j * j) / ((2 * M - 1) * (2 * M + 1) * (2 * M + 3))); return c; })();
+
+const SOGLIA_MIN = 0.5, QUOTA = 0.3, RESIDUO = Math.sqrt(SG.reduce((a, c) => a + c * c, 0));
+
+// Riceve una misura alla volta; restituisce i punti di inversione e i respiri completati.
+class Rilevatore {
+  constructor(rifAmp) { this.rif = rifAmp || null; this.respiri = []; this.conta = 0; this.azzera(); }
+  azzera() { this.t = []; this.u = []; this.mv = []; this.dir = 0; this.max = this.min = null; this.valle = this.picco = null; this.tUlt = this.tIni = null; this.recenti = []; this.var = 0; }
+  validi(n) { const v = this.respiri.filter(r => r.valido); return v.slice(-n); }
+  ampTipica() { const v = this.validi(8); return v.length >= 3 ? mediana(v.map(r => r.amp)) : this.rif; }
+  soglia(t) {                                // quanto deve invertirsi il segnale per contare
+    const a = this.ampTipica(), min = Math.max(SOGLIA_MIN, 6 * Math.sqrt(this.var) * RESIDUO);   // mai sotto il rumore
+    let h = a ? QUOTA * a : 0;
+    if (!a) { let lo = Infinity, hi = -Infinity; for (const x of this.recenti) { if (x < lo) lo = x; if (x > hi) hi = x; } h = QUOTA * (hi - lo); }   // all'inizio: 30% dell'escursione vista
+    const fermo = this.tUlt == null ? 0 : t - this.tUlt - 10;   // dopo 10 s senza inversioni cerca respiri piu' piccoli
+    if (fermo > 0) h = Math.max(h * Math.exp(-fermo / 10), a ? 0.4 * QUOTA * a : 0);
+    return Math.max(h, min);
+  }
+  aggiungi(t, u, mv) {
+    const out = [], n = this.t.length;
+    if (n) {
+      const dt = t - this.t[n - 1];
+      if (dt <= 0) return out;
+      if (dt > 0.3) { this.azzera(); out.push({ tipo: "interruzione", t }); }
+      else if (dt > 0.015) {                 // qualche misura persa: si unisce con una retta
+        const k = Math.round(dt * FC), t0 = this.t[n - 1], u0 = this.u[n - 1], m0 = this.mv[n - 1];
+        for (let i = 1; i < k; i++) this._uno(t0 + dt * i / k, u0 + (u - u0) * i / k, m0 + (mv - m0) * i / k, out);
+      }
+    }
+    this._uno(t, u, mv, out); return out;
+  }
+  _uno(t, u, mv, out) {
+    this.t.push(t); this.u.push(u); this.mv.push(mv);
+    if (this.t.length > SG.length) { this.t.shift(); this.u.shift(); this.mv.shift(); }
+    if (this.t.length < SG.length) return;
+    let s = 0, m = 0; for (let i = 0; i < SG.length; i++) { s += SG[i] * this.u[i]; m += SG[i] * this.mv[i]; }
+    const scarto = this.u[M] - s; this.var += (scarto * scarto - this.var) * 0.01;
+    if (++this.conta % 10 === 0) { this.recenti.push(s); if (this.recenti.length > 120) this.recenti.shift(); }
+    this._inversioni({ t: this.t[M], s, m }, out);
+  }
+  _inversioni(p, out) {
+    if (!this.max || p.s > this.max.s) this.max = p;
+    if (!this.min || p.s < this.min.s) this.min = p;
+    if (this.tUlt == null) this.tUlt = this.tIni = p.t;
+    const h = this.soglia(p.t);
+    if (this.dir >= 0 && p.s < this.max.s - h) {            // massimo: inizia l'espirazione
+      const vero = this.max.t > this.tIni + 0.2;            // all'avvio il primo estremo puo' essere solo l'inizio dei dati
+      this.dir = -1; this.min = p; this.tUlt = p.t;
+      if (vero) { this.picco = this.max; out.push({ tipo: "massimo", ...this.picco }); }
+    } else if (this.dir <= 0 && p.s > this.min.s + h) {     // minimo: inizia l'inspirazione
+      const v = this.min; this.dir = 1; this.max = p; this.tUlt = p.t;
+      if (v.t <= this.tIni + 0.2) return;
+      out.push({ tipo: "minimo", ...v });
+      if (this.valle && this.picco && this.picco.t > this.valle.t) out.push(this._respiro(this.valle, this.picco, v));
+      this.valle = v;
+    }
+  }
+  _respiro(a, pk, b) {
+    const basso = a.s <= b.s ? a : b, tI = pk.t - a.t, tE = b.t - pk.t, tB = b.t - a.t, amp = pk.s - basso.s;
+    const tip = this.ampTipica();
+    const valido = tB >= 1.2 && tI >= 0.3 && tE >= 0.3 && !(tip && amp > 5 * tip);   // colpi, movimenti
+    const r = { tipo: "respiro", t: b.t, inizio: a.t, picco: pk.t, fine: b.t, tI, tE, tB, fr: 60 / tB, amp, ampmV: Math.abs(pk.m - basso.m), valido };
+    this.respiri.push(r); return r;
+  }
+  riassunto(t) {
+    const v = this.validi(5); if (!v.length) return null;
+    const tB = media(v.map(r => r.tB));
+    return { n: this.respiri.filter(r => r.valido).length, k: v.length, fr: 60 / tB, amp: media(v.map(r => r.amp)), ultimo: v[v.length - 1],
+      fermo: t - v[v.length - 1].fine > Math.max(2.5 * tB, 10) };
+  }
+}
+
+// Carica residua di una LiPo a una cella dalla tensione, con poco carico. Curva tipica: tra 3,7 e 3,9 V
+// e' quasi piatta, quindi il valore e' indicativo (errore anche di 10-15 punti) e si mostra a passi di 5.
+const CURVA = [[3270, 0], [3610, 5], [3690, 10], [3710, 15], [3730, 20], [3750, 25], [3770, 30], [3790, 35], [3800, 40], [3820, 45], [3840, 50], [3850, 55], [3870, 60], [3910, 65], [3950, 70], [3980, 75], [4020, 80], [4080, 85], [4110, 90], [4150, 95], [4200, 100]];
+function carica(mV) {
+  if (mV <= CURVA[0][0]) return 0; if (mV >= 4200) return 100;
+  const i = CURVA.findIndex(c => c[0] > mV), [a, p] = CURVA[i - 1], [b, q] = CURVA[i];
+  return Math.round((p + (q - p) * (mV - a) / (b - a)) / 5) * 5;
+}
+function leggiPacchetto(dv) {                // Bluetooth: contatore, tempo ms, quante, misure, batteria mV, USB
+  const n = dv.getUint8(6), t = dv.getUint32(2, true), out = [];
+  for (let i = 0; i < n; i++) { const p = dv.getInt16(7 + 2 * i, true); out.push({ ms: t + i * 1000 / FC, mV: p === ERRORE ? null : p * MV_PASSO }); }
+  const f = 7 + 2 * n, batteria = dv.byteLength >= f + 3 ? { mV: dv.getUint16(f, true), usb: dv.getUint8(f + 2) === 1 } : null;   // null: programma vecchio
+  return { contatore: dv.getUint16(0, true), misure: out, batteria };
+}
+function leggiRiga(r) {                      // USB: "mV:1650.25 @123456", ogni 2 s "BAT:3912 USB:1"
+  const b = /^BAT:(\d+) USB:([01])$/.exec(r.trim()); if (b) return { batteria: { mV: +b[1], usb: b[2] === "1" } };
+  let m = /^mV:(-?\d+(?:\.\d+)?)(?: @(\d+))?$/.exec(r.trim());
+  if (m) return { mV: +m[1], ms: m[2] == null ? null : +m[2] };
+  m = /^ERRORE ADS1115 @(\d+)$/.exec(r.trim());
+  return m ? { mV: null, ms: +m[1] } : null;
+}
+class Orologio {                             // tempo del XIAO in secondi, anche se il XIAO si riavvia
+  constructor() { this.off = 0; this.ult = null; this.muro = 0; }
+  secondi(ms, muro) {
+    if (ms == null) ms = this.ms == null ? 0 : this.ms + 1000 / FC;
+    let t = ms / 1000 + this.off;
+    if (this.ult != null && (t < this.ult - 0.5 || t > this.ult + (muro - this.muro) + 30)) {
+      this.off += this.ult + Math.max(0.5, muro - this.muro) - t; t = ms / 1000 + this.off; }
+    this.ms = ms; this.ult = t; this.muro = muro; return t;
+  }
+}
+// Prova della distanza: quanto e' grande il respiro rispetto al rumore, e quanto margine resta al sensore.
+function giudica(c, zero, respiri, t0) {      // c: {t, mv}; quieti fino a t0+40, profondi dopo
+  const q = respiri.filter(r => r.valido && r.inizio >= t0 && r.fine <= t0 + 43); if (q.length < 3) return null;
+  let s2 = 0, n = 0; for (let i = 2; i < c.mv.length; i++) if (c.t[i] - c.t[i - 2] < 0.03) { s2 += (c.mv[i] - 2 * c.mv[i - 1] + c.mv[i - 2]) ** 2; n++; }   // differenze seconde: il respiro, lento, si annulla
+  const rumore = Math.max(Math.sqrt(s2 / n / 6), MV_PASSO / Math.sqrt(12)), qt = (v, p) => { const o = [...v].sort((a, b) => a - b); return o[Math.min(o.length - 1, p * o.length | 0)]; };
+  const mV = mediana(q.map(r => r.ampmV)), max = qt(c.mv.map(x => Math.abs(x - zero)), 0.99), fondo = c.mv.filter((_, i) => c.t[i] > t0 + 40);
+  const estremi = [qt(c.mv, 0.005), qt(c.mv, 0.995)], esito = max > 700 || estremi[0] < 700 || estremi[1] > 2600 ? "troppo vicino" : mV < 10 || mV / rumore < 20 ? "segnale debole" : "buona";
+  return { mV, rumore, rapporto: mV / rumore, max, allungamento: mediana(q.map(r => r.amp)), profondo: qt(fondo, 0.995) - qt(fondo, 0.005), esito };
+}
+function migliore(prove) {                    // la distanza buona in tutte le sedi, con il caso peggiore piu' alto
+  const sedi = new Set(prove.map(p => p.sede)), per = {}; for (const p of prove) (per[p.d] ||= []).push(p);
+  return Object.entries(per).filter(([, v]) => new Set(v.map(p => p.sede)).size === sedi.size && v.every(p => p.esito === "buona"))
+    .map(([d, v]) => ({ d: +d, peggiore: Math.min(...v.map(p => p.rapporto)), sedi: [...sedi] })).sort((a, b) => b.peggiore - a.peggiore)[0] || null;
+}
+const num = (x, c) => x == null || !isFinite(x) ? "" : x.toFixed(c);
+function csvGrezzo(meta, c, eventi) {
+  const ev = [...eventi].sort((a, b) => a.t - b.t); let j = 0;
+  const r = ["# Monitor respiro, tracciato grezzo, formato 2", ...Object.entries(meta).map(([k, v]) => `# ${k}: ${v}`), "t_s,mV,espansione_au,evento"];
+  const testo = s => /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  for (let i = 0; i < c.t.length; i++) { const e = []; while (j < ev.length && ev[j].t <= c.t[i]) e.push(ev[j++].testo);
+    r.push(`${num(c.t[i], 3)},${num(c.mv[i], 3)},${num(c.u[i], 4)},${testo(e.join(" | "))}`); }
+  while (j < ev.length) { r.push(`${num(ev[j].t, 3)},,,${testo(ev[j].testo)}`); j++; }
+  return r.join("\r\n") + "\r\n";
+}
+function csvRespiri(resp) {                  // punto e virgola e virgola decimale: Excel italiano lo apre con un doppio clic
+  const v = (x, c) => num(x, c).replace(".", ",");
+  return "\ufeff" + ["n;inizio_s;picco_s;fine_s;atti_min;ampiezza_au;ampiezza_mV;insp_s;esp_s;ciclo_s;valido",
+    ...resp.map((r, i) => [i + 1, v(r.inizio, 2), v(r.picco, 2), v(r.fine, 2), v(r.fr, 2), v(r.amp, 3), v(r.ampmV, 2), v(r.tI, 2), v(r.tE, 2), v(r.tB, 2), r.valido ? 1 : 0].join(";"))].join("\r\n") + "\r\n";
+}
+</script>
+
+<script>
+"use strict";
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+const NO_BT_IOS = "Su iPhone e iPad né Safari, né Chrome, né Edge possono usare il Bluetooth dalle pagine web. Serve l'app gratuita Bluefy, e la pagina va aperta da un indirizzo https.";
+const $ = id => document.getElementById(id), it = (x, c) => isFinite(x) ? x.toFixed(c).replace(".", ",") : "–";
+
+// ---------- Taratura salvata ----------
+let cal = { zero: 1650, k: K_TEORICA, inverti: false, metodo: null, quando: null, rif: null, rifQuando: null };
+const UNITA = 2;
+try { Object.assign(cal, JSON.parse(localStorage.getItem("respiro.taratura") || "{}")); } catch { }
+if (cal.unita !== UNITA) Object.assign(cal, { unita: UNITA, rif: null, rifQuando: null });   // riferimento nelle vecchie unita'
+const salvaCal = () => { try { localStorage.setItem("respiro.taratura", JSON.stringify(cal)); } catch { } };
+const data = iso => new Date(iso).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" });
+
+// ---------- Flusso delle misure ----------
+let ril = new Rilevatore(cal.rif), oro = new Orologio();
+const FIN = 60; let vista = [], segni = [], tOra = null, ultimoArrivo = 0, erroreSensore = false, ultimiMv = [], medie = [];
+let distanza = null, raccolta = null, contaPrec = null, persi = 0, ricevuti = 0, reg = null, eventiVista = [];
+
+function misura(mV, ms) {
+  const muro = performance.now() / 1000, t = oro.secondi(ms, muro); ultimoArrivo = muro; tOra = t;
+  if (mV == null) { if (!erroreSensore) { erroreSensore = true; evento("errore sensore"); } return; }
+  if (erroreSensore) { erroreSensore = false; evento("sensore di nuovo attivo"); }
+  ultimiMv.push(mV); if (ultimiMv.length > 500) ultimiMv.shift();
+  if (raccolta) { raccolta.v.push(mV); if (raccolta.v.length >= raccolta.n) { const r = raccolta; raccolta = null; r.fine(r.v); } }
+  const u = espansione(mV, cal);
+  medie.push(u); if (medie.length > 20) medie.shift();          // 0,2 s: basta a pulire la linea, ritardo 0,1 s
+  vista.push({ t: t - (medie.length - 1) / 2 / FC, u: media(medie) });
+  while (vista.length && vista[0].t < t - FIN - 1) vista.shift();
+  while (segni.length && segni[0].t < t - FIN - 1) segni.shift();
+  if (reg) { reg.c.t.push(t - reg.t0); reg.c.mv.push(mV); reg.c.u.push(u); }
+  if (distanza) { distanza.c.t.push(t); distanza.c.mv.push(mV); }
+  for (const e of ril.aggiungi(t, u, mV)) {
+    if (e.tipo === "interruzione") { medie = []; evento("interruzione dati"); vista.push({ t, u: NaN }); }
+    else if (e.tipo === "respiro") { if (reg && e.inizio >= reg.t0) reg.respiri.push({ ...e, inizio: e.inizio - reg.t0, picco: e.picco - reg.t0, fine: e.fine - reg.t0 }); mostraRespiro(e); }
+    else segni.push(e);
+  }
+}
+function evento(testo) { if (tOra == null) return; eventiVista.push({ t: tOra, testo }); if (reg) reg.eventi.push({ t: tOra - reg.t0, testo }); }
+function ricomincia() { ril = new Rilevatore(cal.rif); vista = []; segni = []; medie = []; $("tab").replaceChildren(); }
+
+// ---------- Collegamenti ----------
+let chiudi = null, fonte = "";
+function collegato(nome, f) { fonte = nome; chiudi = f; ril.azzera(); stato("ok", "Collegato: " + nome); for (const b of ["bBle", "bUsb", "bDemo"]) $(b).hidden = true; $("bStacca").hidden = false; $("bReg").disabled = false; }
+function scollegato(msg) { chiudi = null; bat = null; $("batteria").hidden = true; stato(msg ? "err" : "", msg || "Non collegato"); for (const b of ["bBle", "bUsb", "bDemo"]) $(b).hidden = b === "bUsb" && !navigator.serial; $("bStacca").hidden = true; if (!reg) $("bReg").disabled = true; }
+function stato(cl, testo) { $("stato").className = "stato " + cl; $("stato").textContent = testo; }
+function avvisa(t) { $("avviso").hidden = !t; $("avviso").textContent = t || ""; }
+
+function pacchetto(dv) {
+  const p = leggiPacchetto(dv); ricevuti++;
+  if (contaPrec != null) { const salto = (p.contatore - contaPrec - 1) & 0xffff; if (salto < 1000) persi += salto; }
+  contaPrec = p.contatore; if (p.batteria) batteria(p.batteria); for (const m of p.misure) misura(m.mV, m.ms);
+}
+let bat = null, batBassa = false;
+function batteria(b) {
+  bat = b; const c = b.mV ? carica(b.mV) : null, el = $("batteria"); el.hidden = false;
+  $("batPieno").setAttribute("width", c == null ? 0 : Math.max(1, 17 * c / 100)); $("batPieno").setAttribute("fill", c == null || c > 15 ? "currentColor" : "var(--err)");
+  $("batTesto").textContent = c == null ? "batteria non misurata" : `circa ${c}%` + (b.usb ? ", USB collegata" : c <= 15 ? ", da caricare" : "");
+  el.title = c == null ? "Servono due resistenze sul pin D0" : `${it(b.mV / 1000, 2)} V. Stima dalla tensione.` + (b.usb ? " Con l'USB collegata può risultare più alta del vero; con l'interruttore spento non indica la batteria." : "");
+  if (c != null && c <= 15 && !b.usb && !batBassa) { batBassa = true; evento("batteria bassa"); avvisa(`Batteria quasi scarica (circa ${c}%). Ricaricala prima di una seduta lunga.`); }
+  if (c > 25) batBassa = false;
+}
+async function perche(e, via) {              // l'errore del browser, tradotto in cosa fare
+  const m = e.message || "", coda = ` [${e.name}: ${m}]`, bt = via === "bluetooth";
+  if (window.top !== window || /permissions policy|sandbox/i.test(m)) return "La pagina è aperta dentro un'anteprima, che non può usare Bluetooth né USB. Scarica il file sul PC e aprilo con Chrome o Edge: clic destro sul file, Apri con." + coda;
+  if (bt && /globally disabled|disabled|policy/i.test(m)) return "Il Bluetooth per le pagine web è disattivato in questo browser, forse dall'amministratore del PC. Prova con l'altro tra Chrome ed Edge, oppure usa Collega USB." + coda;
+  if (bt && (/adapter/i.test(m) || (navigator.bluetooth.getAvailability && !(await navigator.bluetooth.getAvailability().catch(() => true))))) return IOS ? "Il Bluetooth non è disponibile: accendilo in Impostazioni e consenti a quest'app di usarlo in Impostazioni, Privacy e sicurezza, Bluetooth." + coda : "Il browser non trova il Bluetooth del PC. Accendilo in Impostazioni di Windows, Bluetooth e dispositivi, poi riprova. Se la voce non c'è, il PC non ha il Bluetooth: usa Collega USB." + coda;
+  if (/cancel|No port selected/i.test(m)) return bt ? "Nessun dispositivo scelto. Se Respiro-1 non era nell'elenco, controlla che il LED arancione lampeggi lento e che il XIAO non sia già collegato a un'altra pagina o al telefono." : "Nessuna porta scelta. Se il XIAO non era nell'elenco, prova un altro cavo USB, che trasmetta anche i dati.";
+  return "Collegamento rifiutato dal browser." + coda;
+}
+async function bluetooth() {
+  if (!navigator.bluetooth) return avvisa(IOS ? NO_BT_IOS : "Questo browser non può usare il Bluetooth. Apri la pagina con Chrome o Edge.");
+  avvisa(""); stato("att", "Cerco il dispositivo…");
+  let disp; try { disp = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVIZIO] }] }); }
+  catch (e) { stato("", "Non collegato"); return avvisa(await perche(e, "bluetooth")); }
+  let voluto = true;
+  const apri = async () => { const s = await disp.gatt.connect(), c = await (await s.getPrimaryService(SERVIZIO)).getCharacteristic(DATI);
+    c.addEventListener("characteristicvaluechanged", e => pacchetto(e.target.value)); await c.startNotifications(); contaPrec = null; };
+  disp.addEventListener("gattserverdisconnected", async () => {
+    if (!voluto) return; evento("Bluetooth perso");
+    for (let i = 0; i < 60 && voluto; i++) { stato("err", "Collegamento perso, riprovo…"); await new Promise(r => setTimeout(r, 2000));
+      try { if (!voluto) return; await apri(); stato("ok", "Collegato: " + fonte); return; } catch { } }
+    if (voluto) scollegato("Collegamento perso");
+  });
+  stato("att", "Collegamento in corso…");
+  try { await apri(); avvisa(""); collegato(disp.name || "Bluetooth", () => { voluto = false; disp.gatt.disconnect(); }); }
+  catch (e) { voluto = false; scollegato("Collegamento non riuscito"); avvisa("Bluetooth non riuscito: " + e.message + ". Controlla che il LED lampeggi lento e riprova."); }
+}
+async function usb() {
+  if (!navigator.serial) return avvisa("Questo browser non può usare la porta USB. Apri la pagina con Chrome o Edge.");
+  avvisa(""); let porta; try { porta = await navigator.serial.requestPort(); } catch (e) { return avvisa(await perche(e, "usb")); }
+  try { await porta.open({ baudRate: 115200, bufferSize: 8192 }); } catch (e) { return avvisa("Porta occupata: chiudi il Monitor seriale di Arduino e riprova. (" + e.message + ")"); }
+  let voluto = true; const lettore = porta.readable.getReader(), dec = new TextDecoder(); let resto = "";
+  avvisa(""); collegato("USB", () => { voluto = false; lettore.cancel().catch(() => { }); });
+  try { for (;;) { const { value, done } = await lettore.read(); if (done) break;
+      resto += dec.decode(value, { stream: true }); const righe = resto.split("\n"); resto = righe.pop().slice(-200);
+      for (const r of righe) { const m = leggiRiga(r); if (m) m.batteria ? batteria(m.batteria) : misura(m.mV, m.ms); } } } catch { }
+  try { lettore.releaseLock(); await porta.close(); } catch { }
+  if (voluto) { evento("USB persa"); scollegato("USB scollegata"); } else scollegato();
+}
+function dimostrazione() {                   // 14 atti/min, 8% di allungamento, con rumore e battito
+  let i = 0, fase = 0; const t0 = performance.now(), base = (performance.now() | 0);
+  const id = setInterval(() => { while (i * 1000 / FC < performance.now() - t0) { const s = i / FC; fase += (14 + 1.5 * Math.sin(s / 17)) / 60 / FC;
+      const d = 5.5 * (1 + 0.08 * (1 - Math.cos(2 * Math.PI * fase)) / 2 * (1 + 0.12 * Math.sin(s / 9)) + 0.001 * Math.sin(2 * Math.PI * 1.15 * s));
+      misura(cal.zero + cal.k * campo(d) + (Math.random() - 0.5) * 1.2, base + i * 10); i++; } }, 50);
+  collegato("dimostrazione (dati simulati)", () => { clearInterval(id); scollegato(); });
+}
+$("bBle").onclick = bluetooth; $("bUsb").onclick = usb; $("bDemo").onclick = dimostrazione;
+$("bStacca").onclick = () => { const f = chiudi; if (f) { f(); if (fonte !== "USB") scollegato(); } };
+
+// ---------- Taratura ----------
+function bloccata() { const m = reg ? "Ferma la registrazione prima di cambiare la taratura." : fonte.startsWith("dimostrazione") && chiudi ? "In dimostrazione la taratura non si può cambiare: i dati sono simulati." : "";
+  if (m) avvisa(m); return !!m; }
+function raccogli(n, bottone, fine) {
+  if (bloccata()) return;
+  if (!chiudi) return avvisa("Collega prima il dispositivo.");
+  if (raccolta || distanza || prova) return;
+  avvisa(""); const testo = bottone.textContent; bottone.disabled = true; bottone.textContent = "Misuro, resta fermo…";
+  const riprendi = () => { bottone.disabled = false; bottone.textContent = testo; clearTimeout(scad); };
+  const scad = setTimeout(() => { raccolta = null; riprendi(); avvisa("Non sono arrivate abbastanza misure. Controlla il collegamento."); }, n * 10 + 5000);
+  raccolta = { v: [], n, fine: v => { riprendi(); const m = media(v), sd = Math.sqrt(media(v.map(x => (x - m) ** 2)));
+    if (sd > 3) return avvisa(`Segnale instabile (oscilla di ${it(sd, 1)} mV): tieni fermi sensore e magnete e ripeti.`); fine(m, sd); } };
+}
+function nuovoZero(zero, k, metodo) {
+  Object.assign(cal, { zero, k, metodo, quando: new Date().toISOString(), rif: null, rifQuando: null }); salvaCal(); ricomincia(); mostraCal();
+  avvisa(zero < 1480 || zero > 1820 ? `Lo zero è ${it(zero, 0)} mV, fuori dall'intervallo atteso 1480–1820. Controlla che il magnete fosse lontano e i collegamenti del sensore.` : "");
+}
+$("bZero").onclick = e => raccogli(500, e.target, m => nuovoZero(m, K_TEORICA, "magnete lontano"));
+let punti = [];
+const mostraPunti = () => { $("punti").textContent = punti.map(p => `${it(p.d, 1)} mm: ${it(p.mV, 1)} mV`).join("   ·   "); };
+$("bPunto").onclick = e => { const d = +$("iDist").value; if (!(d >= 4 && d <= 35)) return avvisa("Scrivi una distanza tra 4 e 35 mm.");
+  raccogli(300, e.target, m => { punti = punti.filter(p => p.d !== d); punti.push({ d, mV: m }); mostraPunti(); }); };
+$("bPuntiVia").onclick = () => { punti = []; mostraPunti(); };
+$("bFit").onclick = () => {
+  if (bloccata()) return;
+  const ds = punti.map(p => p.d); if (punti.length < 3 || Math.max(...ds) - Math.min(...ds) < 4) return avvisa("Servono almeno 3 distanze, con almeno 4 mm tra la più corta e la più lunga.");
+  const f = daRighello(punti); if (f.k < 0.3 || f.k > 3) return avvisa("I punti non seguono l'andamento di un magnete. Controlla le distanze e ripeti.");
+  nuovoZero(f.zero, f.k, "righello, " + punti.length + " punti"); };
+$("bInv").onclick = () => { if (bloccata()) return; cal.inverti = !cal.inverti; salvaCal(); ricomincia(); mostraCal(); };
+let prova = null;
+$("bRif").onclick = () => {
+  if (bloccata()) return; if (!chiudi) return avvisa("Collega prima il dispositivo.");
+  if (prova || distanza || raccolta) return; avvisa(""); cal.rif = null; ricomincia(); prova = { t0: tOra }; $("bRif").disabled = true; };
+function avanzaProva() {
+  if (!prova) return; if (!chiudi) { prova = null; $("bRif").disabled = false; mostraCal(); return; }
+  if (prova.t0 == null) prova.t0 = tOra; const passati = tOra - prova.t0;
+  if (passati < 60) { $("sRif").className = "stato att"; $("sRif").textContent = `Respira normalmente e conta: ${Math.max(0, Math.ceil(60 - passati))} s`; return; }
+  const v = ril.respiri.filter(r => r.valido), mv = mediana(v.map(r => r.ampmV)); prova = null; $("bRif").disabled = false;
+  if (v.length < 4) { mostraCal(); return avvisa(`Ho riconosciuto solo ${v.length} respiri in un minuto. Controlla la tensione della fascia e ripeti.`); }
+  cal.rif = mediana(v.map(r => r.amp)); cal.rifQuando = new Date().toISOString(); cal.rifN = segni.filter(s => s.tipo === "massimo").length; salvaCal(); ril.rif = cal.rif; mostraCal();
+  avvisa(mv < 5 ? `Il segnale varia solo di ${it(mv, 1)} mV a respiro: il magnete è troppo lontano dal sensore.` : "");
+}
+let prove = []; try { prove = JSON.parse(localStorage.getItem("respiro.prove") || "[]"); } catch { }
+function mostraProve() {
+  $("tProve").replaceChildren(...prove.map(p => { const tr = document.createElement("tr"); for (const x of [p.sede, it(p.d, 1), it(p.mV, 1), it(p.rumore, 2), it(p.rapporto, 0), it(p.max, 0), it(p.allungamento, 1), it(p.profondo, 0), p.esito]) { const td = document.createElement("td"); td.textContent = x; tr.append(td); } return tr; }));
+  const m = migliore(prove); $("migliore").textContent = m ? `Migliore finora: ${it(m.d, 1)} mm (${m.sedi.join(" e ")}).` + (m.sedi.length < 2 ? " Prova anche l'altra sede." : "") : prove.length ? "Nessuna distanza risulta ancora buona in tutte le sedi provate." : "";
+  try { localStorage.setItem("respiro.prove", JSON.stringify(prove)); } catch { }
+}
+$("bProva").onclick = () => {
+  if (bloccata()) return; if (!chiudi) return avvisa("Collega prima il dispositivo."); if (!cal.metodo) return avvisa("Prima misura lo zero, con il magnete lontano: serve a sapere quanto margine resta al sensore.");
+  if (distanza || prova || raccolta) return; const d = +$("iProva").value; if (!(d >= 3 && d <= 20)) return avvisa("Scrivi una distanza tra 3 e 20 mm.");
+  avvisa(""); const rif = cal.rif; cal.rif = null; ricomincia(); cal.rif = rif; distanza = { d, sede: $("iSede").value, t0: tOra, c: { t: [], mv: [] } }; $("bProva").disabled = true; };
+$("bViaProve").onclick = () => { if (prove.length && confirm("Cancello tutte le prove?")) { prove = []; mostraProve(); } };
+$("bCopia").onclick = async () => { const t = ["sede\tdistanza_mm\trespiro_mV\trumore_mV\trapporto\tmax_dallo_zero_mV\tallungamento_pct\tprofondo_mV\tesito", ...prove.map(p => [p.sede, p.d, num(p.mV, 2), num(p.rumore, 3), num(p.rapporto, 1), num(p.max, 1), num(p.allungamento, 2), num(p.profondo, 1), p.esito].join("\t"))].join("\n");
+  try { await navigator.clipboard.writeText(t); $("bCopia").textContent = "Copiata"; setTimeout(() => $("bCopia").textContent = "Copia tabella", 1500); } catch { avvisa("Copia non riuscita: seleziona la tabella e copiala a mano."); } };
+function avanzaDistanza() {
+  if (!distanza) return; const x = distanza, fine = testo => { distanza = null; $("bProva").disabled = false; $("sProva").className = "stato"; $("sProva").textContent = testo; };
+  if (!chiudi) return fine("Prova interrotta: collegamento perso"); if (x.t0 == null) x.t0 = tOra; const p = tOra - x.t0;
+  if (p < 60) { $("sProva").className = "stato att"; $("sProva").textContent = p < 40 ? `Respira tranquillo, fermo: ${Math.ceil(40 - p)} s` : `Ora due respiri profondi: ${Math.ceil(60 - p)} s`; return; }
+  const g = giudica(x.c, cal.zero, ril.respiri, x.t0); fine("Prova finita"); if (!g) return avvisa("Ho riconosciuto meno di 3 respiri tranquilli: segnale troppo debole o movimenti. La prova non è stata aggiunta.");
+  prove = prove.filter(q => !(q.d === x.d && q.sede === x.sede)); prove.push({ sede: x.sede, d: x.d, ...g }); prove.sort((a, b) => a.d - b.d || a.sede.localeCompare(b.sede)); mostraProve();
+}
+function mostraCal() {
+  $("sZero").className = "stato " + (cal.metodo ? "ok" : "att");
+  $("sZero").textContent = cal.metodo ? `${it(cal.zero, 1)} mV (${cal.metodo}), ${data(cal.quando)}` : "Da fare: per ora uso 1650 mV, valore teorico";
+  $("sRif").className = "stato " + (cal.rif ? "ok" : "att");
+  $("sRif").textContent = cal.rif ? `${it(cal.rif, 1)} a.u.; contati ${cal.rifN} atti in un minuto. ${data(cal.rifQuando)}` : "Da fare";
+  $("sInv").textContent = cal.inverti ? "Verso invertito" : "";
+}
+
+// ---------- Registrazione, con copia di sicurezza nel browser ogni 3 secondi ----------
+const db = new Promise((ok, no) => { const r = indexedDB.open("respiro", 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore("blocchi", { autoIncrement: true }); r.result.createObjectStore("sessione"); };
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function tx(modo, f) { const d = await db; return new Promise((ok, no) => { const t = d.transaction(["blocchi", "sessione"], modo), r = f(t.objectStore("blocchi"), t.objectStore("sessione")); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => no(t.error); }); }
+let ultima = null, veglia = null, errCopia = false;
+async function salvaBlocco() {
+  if (!reg || reg.occupato) return; const r = reg; r.occupato = true; const a = r.salvati, b = { c: r.c.t.length, e: r.eventi.length, r: r.respiri.length };
+  try { await tx("readwrite", bl => bl.add({ t: r.c.t.slice(a.c, b.c), mv: r.c.mv.slice(a.c, b.c), u: r.c.u.slice(a.c, b.c), eventi: r.eventi.slice(a.e, b.e), respiri: r.respiri.slice(a.r, b.r) })); r.salvati = b; errCopia = false; }
+  catch { errCopia = true; } r.occupato = false;
+}
+async function avviaReg() {
+  if (tOra == null) return avvisa("Non arrivano ancora dati.");
+  if (raccolta || prova || distanza) return avvisa("Aspetta la fine della misura di taratura.");
+  if (ultima && !ultima.scaricata && !confirm("La registrazione precedente non è stata scaricata. La sostituisco?")) return;
+  const codice = ($("iCodice").value.trim() || "senza-codice").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9_-]+/g, "-"), ora = new Date();
+  const meta = { codice, inizio: ora.toISOString(), dispositivo: fonte, frequenza_Hz: FC, zero_mV: num(cal.zero, 2), sensibilita_mV_G: num(cal.k, 4), metodo_zero: cal.metodo || "non tarato", invertito: cal.inverti ? 1 : 0, riferimento_au: cal.rif ? num(cal.rif, 3) : "non misurato", batteria_inizio_mV: bat && bat.mV ? bat.mV : "non misurata" };
+  try { await tx("readwrite", (b, s) => { b.clear(); s.put({ meta, aperta: true }, "corrente"); }); } catch { errCopia = true; }
+  $("scarichi").hidden = true; $("recupero").hidden = true; $("tab").replaceChildren();
+  reg = { meta, t0: tOra, c: { t: [], mv: [], u: [] }, eventi: [], respiri: [], salvati: { c: 0, e: 0, r: 0 } };
+  $("bReg").textContent = "Ferma e salva"; $("bEvento").disabled = false; $("iCodice").disabled = true;
+  try { veglia = await navigator.wakeLock.request("screen"); } catch { }
+}
+async function fermaReg() {
+  const r = reg; await salvaBlocco(); reg = null; ultima = r; veglia && veglia.release().catch(() => { }); veglia = null;
+  $("bReg").textContent = "Registra"; $("bReg").disabled = !chiudi; $("bEvento").disabled = true; $("iCodice").disabled = false; $("scarichi").hidden = false;
+  if (IOS) avvisa("Registrazione finita. Premi Scarica tracciato e scegli Salva su File."); else scaricaGrezzo();
+  try { await tx("readwrite", (b, s) => s.put({ meta: r.meta, aperta: false }, "corrente")); } catch { }
+}
+const nomeFile = (m, coda) => { const d = new Date(m.inizio), z = n => String(n).padStart(2, "0"); return `respiro_${m.codice}_${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}_${coda}.csv`; };
+async function scarica(nome, testo) {
+  if (IOS && navigator.canShare) {            // su iPhone il download spesso non parte: si passa da Condividi, Salva su File
+    const f = new File([testo], nome, { type: "text/csv" });
+    if (navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return true; } catch (e) { if (e.name === "AbortError") return false; } }
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([testo], { type: "text/csv;charset=utf-8" })); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true; }
+async function scaricaGrezzo() { const u = ultima; if (u && await scarica(nomeFile(u.meta, "tracciato"), csvGrezzo(u.meta, u.c, u.eventi))) u.scaricata = true; }
+$("bGrezzo").onclick = scaricaGrezzo; $("bRespiri").onclick = () => ultima && scarica(nomeFile(ultima.meta, "respiri"), csvRespiri(ultima.respiri));
+$("bReg").onclick = () => reg ? fermaReg() : avviaReg();
+const segna = () => { if (!reg) return; evento($("iEvento").value.trim() || "evento"); };
+$("bEvento").onclick = segna; $("iEvento").onkeydown = e => { if (e.key === "Enter") segna(); };
+setInterval(salvaBlocco, 3000);
+addEventListener("beforeunload", e => { if (reg) e.preventDefault(); });
+(async () => { try { const s = await tx("readonly", (b, s) => s.get("corrente")); if (s && s.aperta && !reg) { $("recupero").hidden = false; $("recuperoTesto").textContent = `La registrazione ${s.meta.codice} del ${data(s.meta.inizio)} si è interrotta prima del salvataggio.`; } } catch { } })();
+$("bRecupera").onclick = async () => { const s = await tx("readonly", (b, s) => s.get("corrente")), bl = await tx("readonly", b => b.getAll());
+  const c = { t: [], mv: [], u: [] }, eventi = [], respiri = []; for (const b of bl) { for (const k of ["t", "mv", "u"]) for (const x of b[k]) c[k].push(x); eventi.push(...b.eventi); respiri.push(...b.respiri); }
+  ultima = { meta: { ...s.meta, nota: "recuperata dopo una chiusura improvvisa" }, c, eventi, respiri }; scaricaGrezzo(); $("scarichi").hidden = false; $("recupero").hidden = true;
+  await tx("readwrite", (b, x) => x.put({ meta: s.meta, aperta: false }, "corrente")); };
+$("bButta").onclick = async () => { await tx("readwrite", (b, s) => { b.clear(); s.delete("corrente"); }); $("recupero").hidden = true; };
+
+// ---------- Schermo ----------
+function mostraRespiro(r) {
+  const tr = document.createElement("tr"); if (!r.valido) tr.style.opacity = .5;
+  for (const x of [it(reg ? r.fine - reg.t0 : r.fine, 1), r.valido ? it(r.fr, 1) : "escluso", it(r.amp, 1), it(r.tI, 1), it(r.tE, 1)]) { const td = document.createElement("td"); td.textContent = x; tr.append(td); }
+  $("tab").prepend(tr); while ($("tab").children.length > 8) $("tab").lastChild.remove();
+}
+setInterval(() => {
+  const muto = chiudi && performance.now() / 1000 - ultimoArrivo > 1.5, r = tOra == null ? null : ril.riassunto(tOra);
+  const fermo = !r || r.fermo || muto || erroreSensore;
+  $("vFr").textContent = fermo ? "–" : it(r.fr, 1); $("nFr").textContent = r && r.fermo ? "nessun respiro riconosciuto da oltre 10 s" : r ? `media ultimi ${r.k} respiri` : "servono 2 respiri completi";
+  $("vAmp").textContent = fermo ? "–" : it(r.ultimo.amp, 1); $("vAmp5").textContent = fermo ? "–" : it(r.amp, 1); $("nAmp").textContent = fermo ? "massimo meno minimo del respiro" : `massimo meno minimo; ${it(r.ultimo.ampmV, 1)} mV`;
+  $("nRif").textContent = cal.rif && !fermo ? `${it(100 * r.amp / cal.rif, 0)}% del respiro tranquillo` : cal.rif ? "" : "riferimento non misurato";
+  $("vTi").textContent = fermo ? "–" : `${it(r.ultimo.tI, 1)} / ${it(r.ultimo.tE, 1)}`; $("nN").textContent = `${r ? r.n : 0} respiri contati`;
+  if (chiudi) { if (muto) stato("err", "Nessun dato in arrivo"); else if (erroreSensore) stato("err", "Il sensore non risponde: controlla i fili dell'ADS1115");
+    else { const q = persi / Math.max(1, persi + ricevuti); stato(q > 0.02 ? "att" : "ok", `Collegato: ${fonte}` + (q > 0.02 ? `, persi ${it(100 * q, 0)}% dei dati` : "")); } }
+  const s = $("sTens");
+  if (!chiudi || ultimiMv.length < 300) { s.className = "stato"; s.textContent = "In attesa del segnale"; }
+  else { const m = mediana(ultimiMv), o = ultimiMv.map(x => Math.abs(x - cal.zero)).sort((a, b) => a - b)[ultimiMv.length * 0.9 | 0];   // fine espirazione: magnete piu' vicino
+    if (m < 100 || m > 3200) { s.className = "stato err"; s.textContent = `${it(m, 0)} mV: sensore scollegato o filo in corto`; }
+    else if (o < 100) { s.className = "stato att"; s.textContent = `${it(o, 0)} mV dallo zero: magnete lontano, allenta un po' la fascia o riavvicinalo`; }
+    else if (o > 700) { s.className = "stato att"; s.textContent = `${it(o, 0)} mV dallo zero: magnete troppo vicino, stringi un po' la fascia o allontanalo`; }
+    else { s.className = "stato ok"; s.textContent = `${it(o, 0)} mV dallo zero a fine espirazione: va bene (100–700)`; } }
+  avanzaProva(); avanzaDistanza();
+  if (reg) { const n = Math.max(0, tOra - reg.t0) | 0; $("sReg").className = "stato " + (errCopia ? "att" : "err"); $("sReg").textContent = `In registrazione ${String(n / 60 | 0).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}, ${reg.respiri.length} respiri` + (errCopia ? ". Copia di sicurezza non riuscita: non chiudere la pagina" : ""); }
+  else { $("sReg").className = "stato"; $("sReg").textContent = !ultima ? "Ferma" : ultima.scaricata ? (IOS ? "Salvata" : "Salvata nella cartella Download") : "Finita, da scaricare"; }
+}, 250);
+
+const tela = $("tela"), cx = tela.getContext("2d"); let topo = null, lim = null;
+tela.onpointermove = e => { topo = e.offsetX; }; tela.onpointerleave = () => { topo = null; $("lettura").textContent = ""; };
+function disegna() {
+  requestAnimationFrame(disegna);
+  const w = tela.clientWidth, h = tela.clientHeight, r = devicePixelRatio; if (tela.width !== (w * r | 0) || tela.height !== (h * r | 0)) { tela.width = w * r | 0; tela.height = h * r | 0; }
+  const css = getComputedStyle(document.documentElement), C = n => css.getPropertyValue(n).trim(); cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, w, h); cx.font = "12px system-ui, sans-serif";
+  const sx = 46, dx = 12, su = 18, gi = 24, X = t => sx + (t - (tOra - FIN)) / FIN * (w - sx - dx);
+  const val = vista.filter(p => isFinite(p.u) && p.t >= tOra - FIN);
+  if (val.length < 2) { cx.fillStyle = C("--testo2"); cx.textAlign = "center"; cx.fillText("Collega il dispositivo, oppure premi Dimostrazione", w / 2, h / 2); return; }
+  let a = Infinity, b = -Infinity; for (const p of val) { if (p.u < a) a = p.u; if (p.u > b) b = p.u; }
+  const mez = (a + b) / 2, amp = Math.max(2, b - a) * 0.58, mira = [mez - amp, mez + amp];
+  lim = lim && Math.abs(lim[0] - mira[0]) < 60 ? [lim[0] + (mira[0] - lim[0]) * 0.08, lim[1] + (mira[1] - lim[1]) * 0.08] : mira;
+  const Y = u => su + (lim[1] - u) / (lim[1] - lim[0]) * (h - su - gi);
+  const g = lim[1] - lim[0], passo = [0.5, 1, 2, 5, 10, 20, 50].find(p => g / p <= 6) || 50;
+  cx.lineWidth = 1; cx.strokeStyle = C("--linea"); cx.fillStyle = C("--testo2"); cx.textAlign = "right";
+  for (let v = Math.ceil(lim[0] / passo) * passo; v <= lim[1]; v += passo) { cx.beginPath(); cx.moveTo(sx, Y(v)); cx.lineTo(w - dx, Y(v)); cx.stroke(); cx.fillText(it(v, passo < 1 ? 1 : 0), sx - 6, Y(v) + 4); }
+  cx.textAlign = "left"; cx.fillText("a.u., in alto = inspirazione", sx, 11); cx.textAlign = "center";
+  for (let k = 0; k <= 60; k += 10) cx.fillText(k ? `−${k} s` : "ora", Math.min(X(tOra - k), w - 16), h - 6);
+  for (const e of eventiVista) if (e.t > tOra - FIN) { cx.strokeStyle = C("--testo2"); cx.setLineDash([4, 4]); cx.beginPath(); cx.moveTo(X(e.t), su); cx.lineTo(X(e.t), h - gi); cx.stroke(); cx.setLineDash([]); cx.textAlign = X(e.t) > w - 140 ? "right" : "left"; cx.fillText(" " + e.testo + " ", X(e.t), su + 12); }
+  cx.save(); cx.beginPath(); cx.rect(sx, 0, w - sx - dx + 6, h); cx.clip();
+  cx.strokeStyle = C("--serie"); cx.lineWidth = 2; cx.lineJoin = "round"; cx.beginPath(); let giu = false, prec = null;
+  for (const p of vista) { if (!isFinite(p.u) || (prec != null && p.t - prec > 0.3)) giu = false; if (isFinite(p.u)) { giu ? cx.lineTo(X(p.t), Y(p.u)) : cx.moveTo(X(p.t), Y(p.u)); giu = true; prec = p.t; } } cx.stroke();
+  for (const s of segni) { cx.beginPath(); cx.arc(X(s.t), Y(s.s), 5, 0, 7); cx.fillStyle = s.tipo === "massimo" ? C("--serie") : C("--sup"); cx.fill(); cx.strokeStyle = s.tipo === "massimo" ? C("--sup") : C("--serie"); cx.lineWidth = 2; cx.stroke(); }
+  cx.restore();
+  if (topo != null && topo > sx) { const t = tOra - FIN + (topo - sx) / (w - sx - dx) * FIN; let m = null; for (const p of val) if (!m || Math.abs(p.t - t) < Math.abs(m.t - t)) m = p;
+    if (m) { cx.strokeStyle = C("--testo2"); cx.lineWidth = 1; cx.beginPath(); cx.moveTo(X(m.t), su); cx.lineTo(X(m.t), h - gi); cx.stroke(); $("lettura").textContent = `${it(tOra - m.t, 1)} s fa: ${it(m.u, 1)} a.u.`; } }
+}
+mostraCal(); mostraProve(); disegna();
+if (!navigator.serial) $("bUsb").hidden = true;
+if (IOS && !navigator.bluetooth) avvisa(NO_BT_IOS);
+if (window.top !== window) avvisa("La pagina è aperta dentro un'anteprima, che non può usare Bluetooth né USB. Scarica il file sul PC e aprilo con Chrome o Edge.");
+</script>
+</body>
+</html>
