@@ -35,7 +35,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 <body>
 <main>
 <header>
-  <h1>Monitor respiro <small class="et">versione 5</small></h1>
+  <h1>Monitor respiro <small class="et">versione 6</small></h1>
   <span id="stato" class="stato" role="status">Non collegato</span>
   <span id="batteria" class="et" role="status" hidden><svg width="26" height="13" viewBox="0 0 26 13" aria-hidden="true" style="vertical-align:-2px"><rect x=".75" y=".75" width="21.5" height="11.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="23.5" y="4" width="2" height="5" rx="1" fill="currentColor"/><rect id="batPieno" x="3" y="3" width="17" height="7" rx="1"/></svg> <span id="batTesto"></span></span>
   <button id="bBle" class="pr">Collega Bluetooth</button>
@@ -49,6 +49,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
   <div class="riga"><button id="bRecupera" class="pr">Recupera e scarica</button><button id="bButta">Elimina</button></div>
 </div>
 <div id="avviso" class="scheda avviso" role="alert" hidden></div>
+<noscript><div class="scheda avviso">JavaScript è disattivato in questo browser: attivalo e ricarica la pagina.</div></noscript>
 
 <section class="scheda num" aria-label="Valori in tempo reale">
   <div><div class="et">Frequenza respiratoria</div><div class="v"><span id="vFr">–</span> <small>atti/min</small></div><div class="et" id="nFr">media ultimi 5 respiri</div></div>
@@ -120,8 +121,20 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 </section>
 </main>
 
-<script id="nucleo">
+<script>
+// Sintassi volutamente vecchia: deve partire anche se il programma qui sotto non parte.
+window.respiroErrore = function (m) {
+  if (window.respiroPronto) return;
+  var a = document.getElementById("avviso"); a.hidden = false;
+  a.textContent = "La pagina non è partita su questo browser. Copia questo testo: [" + m + "] " + navigator.userAgent;
+};
+window.addEventListener("error", function (e) { window.respiroErrore(e.message + ", riga " + e.lineno); });
+window.addEventListener("load", function () { setTimeout(function () { if (!window.respiroPronto && document.getElementById("avviso").hidden) window.respiroErrore("avvio non completato"); }, 1500); });
+</script>
+<script>
+(function () {                               // tutto chiuso qui dentro: i nomi non si scontrano con quelli del browser
 "use strict";
+/* INIZIO NUCLEO */
 // ---------- Calcoli: nessun riferimento alla pagina, cosi' si possono provare da soli ----------
 const FC = 100;                              // misure al secondo
 const SERVIZIO = "7a0b0001-5e1f-4c3a-9d52-3f6c1a7e2b10", DATI = "7a0b0002-5e1f-4c3a-9d52-3f6c1a7e2b10";
@@ -274,7 +287,7 @@ function giudica(c, zero, respiri, t0) {      // c: {t, mv}; quieti fino a t0+40
   return { mV, rumore, rapporto: mV / rumore, max, allungamento: mediana(q.map(r => r.amp)), profondo: qt(fondo, 0.995) - qt(fondo, 0.005), esito };
 }
 function migliore(prove) {                    // la distanza buona in tutte le sedi, con il caso peggiore piu' alto
-  const sedi = new Set(prove.map(p => p.sede)), per = {}; for (const p of prove) (per[p.d] ||= []).push(p);
+  const sedi = new Set(prove.map(p => p.sede)), per = {}; for (const p of prove) (per[p.d] = per[p.d] || []).push(p);
   return Object.entries(per).filter(([, v]) => new Set(v.map(p => p.sede)).size === sedi.size && v.every(p => p.esito === "buona"))
     .map(([d, v]) => ({ d: +d, peggiore: Math.min(...v.map(p => p.rapporto)), sedi: [...sedi] })).sort((a, b) => b.peggiore - a.peggiore)[0] || null;
 }
@@ -293,10 +306,8 @@ function csvRespiri(resp) {                  // punto e virgola e virgola decima
   return "\ufeff" + ["n;inizio_s;picco_s;fine_s;atti_min;ampiezza_au;ampiezza_mV;insp_s;esp_s;ciclo_s;valido",
     ...resp.map((r, i) => [i + 1, v(r.inizio, 2), v(r.picco, 2), v(r.fine, 2), v(r.fr, 2), v(r.amp, 3), v(r.ampmV, 2), v(r.tI, 2), v(r.tE, 2), v(r.tB, 2), r.valido ? 1 : 0].join(";"))].join("\r\n") + "\r\n";
 }
-</script>
+/* FINE NUCLEO */
 
-<script>
-"use strict";
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
 const NO_BT_IOS = "Su iPhone e iPad né Safari, né Chrome, né Edge possono usare il Bluetooth dalle pagine web. Serve l'app gratuita Bluefy, e la pagina va aperta da un indirizzo https.";
 const $ = id => document.getElementById(id), it = (x, c) => isFinite(x) ? x.toFixed(c).replace(".", ",") : "–";
@@ -583,6 +594,8 @@ mostraCal(); mostraProve(); disegna();
 if (!navigator.serial) $("bUsb").hidden = true;
 if (IOS && !navigator.bluetooth) avvisa(NO_BT_IOS);
 if (window.top !== window) avvisa("La pagina è aperta dentro un'anteprima, che non può usare Bluetooth né USB. Scarica il file sul PC e aprilo con Chrome o Edge.");
+window.respiroPronto = true;
+})();
 </script>
 </body>
 </html>
