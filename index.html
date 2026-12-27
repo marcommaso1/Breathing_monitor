@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monitor respiro</title>
 <style>
 :root{color-scheme:light;--piano:#f5f5f4;--sup:#fff;--testo:#191919;--testo2:#666;--linea:#e2e2e0;--serie:#257de0;--ok:#0aac23;--att:#fbb315;--err:#dc3c3d;--bott:#1b64be}
@@ -29,13 +29,28 @@ canvas{display:block;width:100%;height:340px}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:4px 6px;border-bottom:1px solid var(--linea)}th{font-weight:500;color:var(--testo2);font-size:13px}
 .avviso{border-left:4px solid var(--att)}
 [hidden]{display:none!important}
+#colonna{display:none}
+/* Modalita' monitor: solo tracciato e tre valori. "ruotato" = telefono tenuto in verticale, contenuto girato di 90 gradi. */
+body.monitor{overflow:hidden}
+body.monitor main>*:not(#onda){display:none!important}
+body.monitor #onda{position:fixed;top:0;left:0;width:100vw;height:100vh;width:100dvw;height:100dvh;z-index:9;border:0;border-radius:0;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) clamp(130px,22%,260px);gap:0 10px;
+  padding:6px max(10px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+body.monitor.ruotato #onda{width:100vh;height:100vw;width:100dvh;height:100dvw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg);transform:translateX(100dvw) rotate(90deg);
+  padding:6px max(10px,env(safe-area-inset-bottom)) 6px max(10px,env(safe-area-inset-top))}
+body.monitor #onda h2,body.monitor .soloNormale{display:none}
+#onda.allarme{box-shadow:inset 0 0 0 5px var(--err)}
+body.monitor #testata{margin:0 0 4px!important}
+body.monitor canvas{height:100%;min-height:0}
+body.monitor #colonna{display:flex;flex-direction:column;justify-content:space-evenly;grid-row:1/3;grid-column:2;border-left:1px solid var(--linea);padding-left:12px;min-width:0}
+#colonna .v{font-size:clamp(28px,6vmax,60px);font-weight:600;line-height:1.05;white-space:nowrap;font-variant-numeric:tabular-nums}
+#colonna #cIe{font-size:clamp(19px,3.5vmax,42px)}
 @media (max-width:820px){.due{grid-template-columns:1fr}.num{grid-template-columns:repeat(2,1fr)}.num .v{font-size:32px}}
 </style>
 </head>
 <body>
 <main>
 <header>
-  <h1>Monitor respiro <small class="et">versione 6</small></h1>
+  <h1>Monitor respiro <small class="et">versione 8</small></h1>
   <span id="stato" class="stato" role="status">Non collegato</span>
   <span id="batteria" class="et" role="status" hidden><svg width="26" height="13" viewBox="0 0 26 13" aria-hidden="true" style="vertical-align:-2px"><rect x=".75" y=".75" width="21.5" height="11.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="23.5" y="4" width="2" height="5" rx="1" fill="currentColor"/><rect id="batPieno" x="3" y="3" width="17" height="7" rx="1"/></svg> <span id="batTesto"></span></span>
   <button id="bBle" class="pr">Collega Bluetooth</button>
@@ -46,22 +61,31 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 
 <div id="recupero" class="scheda avviso" hidden>
   <span id="recuperoTesto"></span>
-  <div class="riga"><button id="bRecupera" class="pr">Recupera e scarica</button><button id="bButta">Elimina</button></div>
+  <div class="riga"><button id="bRiprendi" class="pr">Riprendi la registrazione</button><button id="bRecupera">Recupera e scarica</button><button id="bButta">Elimina</button></div>
 </div>
 <div id="avviso" class="scheda avviso" role="alert" hidden></div>
 <noscript><div class="scheda avviso">JavaScript è disattivato in questo browser: attivalo e ricarica la pagina.</div></noscript>
 
 <section class="scheda num" aria-label="Valori in tempo reale">
-  <div><div class="et">Frequenza respiratoria</div><div class="v"><span id="vFr">–</span> <small>atti/min</small></div><div class="et" id="nFr">media ultimi 5 respiri</div></div>
+  <div><div class="et">Frequenza respiratoria</div><div class="v"><span id="vFr">–</span> <small>atti/min</small></div><div class="et" id="nFr">servono 5 respiri</div></div>
   <div><div class="et">Ampiezza, ultimo respiro</div><div class="v"><span id="vAmp">–</span> <small>a.u.</small></div><div class="et" id="nAmp">massimo meno minimo del respiro</div></div>
   <div><div class="et">Ampiezza, ultimi 5 respiri</div><div class="v"><span id="vAmp5">–</span> <small>a.u.</small></div><div class="et" id="nRif">riferimento non misurato</div></div>
-  <div><div class="et">Inspirazione / espirazione</div><div class="v"><span id="vTi">–</span> <small>s</small></div><div class="et" id="nN">0 respiri contati</div></div>
+  <div><div class="et">Inspirazione / espirazione</div><div class="v"><span id="vTi">–</span> <small>s</small></div><div class="et">ultimo respiro</div><div class="et" id="nN">0 respiri contati</div></div>
 </section>
 
-<section class="scheda">
-  <div class="riga" style="margin-top:0"><h2 style="margin:0 auto 0 0">Onda respiratoria addominale, ultimo minuto</h2>
-    <span class="et">● massimo &nbsp; ○ minimo</span><span class="et" id="lettura"></span></div>
+<section class="scheda" id="onda">
+  <div class="riga" id="testata" style="margin-top:0"><h2 style="margin:0 auto 0 0">Onda respiratoria addominale</h2>
+    <label class="et">Finestra <select id="iFin" style="color:var(--testo)"><option value="5">5 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="30">30 s</option><option value="60">60 s</option></select></label>
+    <button id="bIntero">Schermo intero</button>
+    <span id="sAvviso" class="stato err" role="alert" hidden></span>
+    <span class="et">● massimo &nbsp; ○ minimo</span><span class="et soloNormale" id="lettura"></span></div>
   <canvas id="tela" role="img" aria-label="Tracciato dell'espansione addominale; verso l'alto è inspirazione. I valori di ogni respiro sono nella tabella."></canvas>
+  <aside id="colonna" aria-label="Valori in tempo reale">
+    <div><div class="et">Frequenza, atti/min</div><div class="v" id="cFr">–</div><div class="et" id="cnFr"></div></div>
+    <div><div class="et">Ampiezza, a.u.</div><div class="v" id="cAmp">–</div></div>
+    <div><div class="et">Insp. / esp., s</div><div class="v" id="cIe">–</div></div>
+    <div id="cStato" class="stato"></div>
+  </aside>
 </section>
 
 <div class="due">
@@ -100,6 +124,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
     <button id="bReg" class="pr" disabled>Registra</button></div>
   <div id="sReg" class="stato">Ferma</div>
   <p class="nota">Usa un codice, non il nome della persona.</p>
+  <p id="nMem" class="nota"></p>
   <div class="riga"><input id="iEvento" placeholder="es. mani addome" maxlength="60" style="flex:1"><button id="bEvento" disabled>Segna evento</button></div>
   <div class="riga" id="scarichi" hidden><button id="bGrezzo">Scarica tracciato</button><button id="bRespiri">Scarica respiri</button></div>
 </section>
@@ -109,6 +134,15 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 </section>
 </div>
 </div>
+<section class="scheda">
+  <h2>Avvisi</h2>
+  <div class="riga"><label><input type="checkbox" id="aApnea"> Apnea: nessun respiro per</label> <label><input id="aApneaS" type="number" min="5" max="60" step="1" style="width:70px" aria-label="Durata dell'apnea in secondi"> s</label></div>
+  <div class="riga"><label><input type="checkbox" id="aCorto"> Respiri corti: 3 di fila più brevi di</label> <label><input id="aCortoS" type="number" min="1.5" max="10" step="0.1" style="width:75px" aria-label="Durata minima del respiro in secondi"> s</label><span class="et" id="aCortoFr"></span></div>
+  <div class="riga"><label><input type="checkbox" id="aPiccolo"> Respiri superficiali: 3 di fila sotto il</label> <label><input id="aPiccoloP" type="number" min="35" max="95" step="5" style="width:70px" aria-label="Percentuale dell'ampiezza di riferimento"> %</label><span class="et">del respiro di riferimento della taratura</span></div>
+  <div class="riga"><span class="et">Quando scatta:</span><label><input type="checkbox" id="aSuono"> suono</label><label><input type="checkbox" id="aVibra"> 2 vibrazioni da 0,5 s</label><button id="bAvviso">Prova avviso</button></div>
+  <p id="nAvvisi" class="nota" role="status"></p>
+  <p class="nota">Gli avvisi scattano solo con la pagina aperta e in primo piano. Non sono un allarme medico.</p>
+</section>
 <section class="scheda">
   <h2>Prova della distanza</h2>
   <p class="nota">Prima fai lo zero. Poi fissa il magnete con il nastro, indossa la fascia e avvia: 40 s di respiro tranquillo, poi 20 s con due respiri profondi. Ripeti per ogni distanza e sede.</p>
@@ -137,7 +171,7 @@ window.addEventListener("load", function () { setTimeout(function () { if (!wind
 /* INIZIO NUCLEO */
 // ---------- Calcoli: nessun riferimento alla pagina, cosi' si possono provare da soli ----------
 const FC = 100;                              // misure al secondo
-const SERVIZIO = "7a0b0001-5e1f-4c3a-9d52-3f6c1a7e2b10", DATI = "7a0b0002-5e1f-4c3a-9d52-3f6c1a7e2b10";
+const SERVIZIO = "7a0b0001-5e1f-4c3a-9d52-3f6c1a7e2b10", DATI = "7a0b0002-5e1f-4c3a-9d52-3f6c1a7e2b10", COMANDI = "7a0b0003-5e1f-4c3a-9d52-3f6c1a7e2b10", STORIA = "7a0b0004-5e1f-4c3a-9d52-3f6c1a7e2b10";
 const ERRORE = -32768, MV_PASSO = 0.125;
 const K_TEORICA = 0.92;                      // mV/G: 1,4 mV/G a 5 V riportati a 3,3 V
 
@@ -169,6 +203,7 @@ function daRighello(punti) {
   const k = sxy / sxx; return { zero: my - k * mx, k: Math.abs(k) };
 }
 
+const MIN_RESPIRI = 5;                       // la frequenza si calcola su almeno 5 respiri completi
 const mediana = v => { if (!v.length) return NaN; const s = [...v].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const media = v => v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN;
 
@@ -182,7 +217,7 @@ const SOGLIA_MIN = 0.5, QUOTA = 0.3, RESIDUO = Math.sqrt(SG.reduce((a, c) => a +
 class Rilevatore {
   constructor(rifAmp) { this.rif = rifAmp || null; this.respiri = []; this.conta = 0; this.azzera(); }
   azzera() { this.t = []; this.u = []; this.mv = []; this.dir = 0; this.max = this.min = null; this.valle = this.picco = null; this.tUlt = this.tIni = null; this.recenti = []; this.var = 0; }
-  validi(n) { const v = this.respiri.filter(r => r.valido); return v.slice(-n); }
+  validi(n) { const v = []; for (let i = this.respiri.length - 1; i >= 0 && v.length < n; i--) if (this.respiri[i].valido) v.unshift(this.respiri[i]); return v; }
   ampTipica() { const v = this.validi(8); return v.length >= 3 ? mediana(v.map(r => r.amp)) : this.rif; }
   soglia(t) {                                // quanto deve invertirsi il segnale per contare
     const a = this.ampTipica(), min = Math.max(SOGLIA_MIN, 6 * Math.sqrt(this.var) * RESIDUO);   // mai sotto il rumore
@@ -210,7 +245,7 @@ class Rilevatore {
     if (this.t.length > SG.length) { this.t.shift(); this.u.shift(); this.mv.shift(); }
     if (this.t.length < SG.length) return;
     let s = 0, m = 0; for (let i = 0; i < SG.length; i++) { s += SG[i] * this.u[i]; m += SG[i] * this.mv[i]; }
-    const scarto = this.u[M] - s; this.var += (scarto * scarto - this.var) * 0.01;
+    this.liscio = { t: this.t[M], s }; const scarto = this.u[M] - s; this.var += (scarto * scarto - this.var) * 0.01;
     if (++this.conta % 10 === 0) { this.recenti.push(s); if (this.recenti.length > 120) this.recenti.shift(); }
     this._inversioni({ t: this.t[M], s, m }, out);
   }
@@ -239,9 +274,9 @@ class Rilevatore {
     this.respiri.push(r); return r;
   }
   riassunto(t) {
-    const v = this.validi(5); if (!v.length) return null;
+    const v = this.validi(MIN_RESPIRI); if (!v.length) return null;
     const tB = media(v.map(r => r.tB));
-    return { n: this.respiri.filter(r => r.valido).length, k: v.length, fr: 60 / tB, amp: media(v.map(r => r.amp)), ultimo: v[v.length - 1],
+    return { n: this.respiri.filter(r => r.valido).length, k: v.length, fr: v.length >= MIN_RESPIRI ? 60 / tB : NaN, amp: media(v.map(r => r.amp)), ultimo: v[v.length - 1],
       fermo: t - v[v.length - 1].fine > Math.max(2.5 * tB, 10) };
   }
 }
@@ -266,6 +301,35 @@ function leggiRiga(r) {                      // USB: "mV:1650.25 @123456", ogni 
   if (m) return { mV: +m[1], ms: m[2] == null ? null : +m[2] };
   m = /^ERRORE ADS1115 @(\d+)$/.exec(r.trim());
   return m ? { mV: null, ms: +m[1] } : null;
+}
+function leggiStoria(dv) {                   // pezzi conservati dal XIAO: blocchi da 14 byte, oppure "F" + tempo = finito
+  if (dv.byteLength === 5 && dv.getUint8(0) === 70) return { fine: dv.getUint32(1, true) };
+  const blocchi = []; for (let o = 0; o + 14 <= dv.byteLength; o += 14) { const t = dv.getUint32(o, true), m = [];
+    for (let i = 0; i < 5; i++) { const p = dv.getInt16(o + 4 + 2 * i, true); m.push({ ms: t + i * 1000 / FC, mV: p === ERRORE ? null : p * MV_PASSO }); } blocchi.push(m); }
+  return { blocchi };
+}
+// Avvisi. Apnea: per N secondi l'onda si muove meno del 30% di un respiro tipico, la stessa soglia con cui si riconosce un respiro.
+class Avvisi {
+  constructor(cfg) { this.cfg = cfg; this.azzera(); }
+  azzera() { this.q = []; this.apnea = null; this.corti = this.piccoli = 0; this.ultCorto = this.ultPiccolo = -Infinity; }
+  passo(p, amp) {                            // p: {t, s} onda pulita; amp: ampiezza tipica, null se non ancora nota
+    const c = this.cfg, q = this.q, u = q[q.length - 1]; if (!p || (u && p.t - u.t < 0.095)) return [];
+    if (u && p.t - u.t > 0.5) { this.q = [p]; this.corti = this.piccoli = 0; const era = this.apnea; this.apnea = null; return era ? [{ tipo: "fineApnea", testo: "fine apnea incerta: dati interrotti" }] : []; }
+    q.push(p); while (p.t - q[0].t > c.apneaS + 0.001) q.shift();
+    if (!c.apnea || !amp) { const era = this.apnea; this.apnea = null; return era ? [{ tipo: "fineApnea", testo: "fine apnea incerta: avviso disattivato" }] : []; }
+    let lo = Infinity, hi = -Infinity; for (const x of q) { if (x.s < lo) lo = x.s; if (x.s > hi) hi = x.s; }
+    const fermo = hi - lo < Math.max(QUOTA * amp, SOGLIA_MIN);
+    if (!this.apnea && fermo && p.t - q[0].t > c.apneaS - 0.15) { this.apnea = { da: q[0].t }; this.corti = this.piccoli = 0; return [{ tipo: "apnea", testo: `apnea, oltre ${c.apneaS} s` }]; }
+    if (this.apnea && !fermo) { const d = p.t - this.apnea.da; this.apnea = null; return [{ tipo: "fineApnea", durata: d, testo: `fine apnea, ${d.toFixed(1).replace(".", ",")} s` }]; }
+    return [];
+  }
+  respiro(r, rif) {                          // dopo un avviso, almeno 30 s prima di ripeterlo
+    if (!r.valido) return []; const c = this.cfg, out = [];
+    this.corti = c.corto && r.tB < c.cortoS ? this.corti + 1 : 0; this.piccoli = c.piccolo && rif && r.amp < rif * c.piccoloP / 100 ? this.piccoli + 1 : 0;
+    if (this.corti >= 3 && r.fine - this.ultCorto >= 30) { this.ultCorto = r.fine; out.push({ tipo: "corto", testo: "respiri corti" }); }
+    if (this.piccoli >= 3 && r.fine - this.ultPiccolo >= 30) { this.ultPiccolo = r.fine; out.push({ tipo: "piccolo", testo: "respiri superficiali" }); }
+    return out;
+  }
 }
 class Orologio {                             // tempo del XIAO in secondi, anche se il XIAO si riavvia
   constructor() { this.off = 0; this.ult = null; this.muro = 0; }
@@ -321,12 +385,15 @@ const salvaCal = () => { try { localStorage.setItem("respiro.taratura", JSON.str
 const data = iso => new Date(iso).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" });
 
 // ---------- Flusso delle misure ----------
-let ril = new Rilevatore(cal.rif), oro = new Orologio();
-const FIN = 60; let vista = [], segni = [], tOra = null, ultimoArrivo = 0, erroreSensore = false, ultimiMv = [], medie = [];
-let distanza = null, raccolta = null, contaPrec = null, persi = 0, ricevuti = 0, reg = null, eventiVista = [];
+const cfgAvvisi = { apnea: false, apneaS: 10, corto: false, cortoS: 3, piccolo: false, piccoloP: 50, suono: true, vibra: true };
+try { Object.assign(cfgAvvisi, JSON.parse(localStorage.getItem("respiro.avvisi") || "{}")); } catch { }
+let ril = new Rilevatore(cal.rif), oro = new Orologio(), avv = new Avvisi(cfgAvvisi);
+const FIN = 60; let finestra = 60, vista = [], segni = [], tOra = null, ultimoArrivo = 0, erroreSensore = false, ultimiMv = [], medie = [];
+let distanza = null, raccolta = null, persi = 0, ricevuti = 0, reg = null, eventiVista = [];
 
 function misura(mV, ms) {
-  const muro = performance.now() / 1000, t = oro.secondi(ms, muro); ultimoArrivo = muro; tOra = t;
+  const t = oro.secondi(ms, Date.now() / 1000); ultimoArrivo = performance.now() / 1000;   // Date: va avanti anche a telefono addormentato
+  tOra = t;
   if (mV == null) { if (!erroreSensore) { erroreSensore = true; evento("errore sensore"); } return; }
   if (erroreSensore) { erroreSensore = false; evento("sensore di nuovo attivo"); }
   ultimiMv.push(mV); if (ultimiMv.length > 500) ultimiMv.shift();
@@ -336,28 +403,91 @@ function misura(mV, ms) {
   vista.push({ t: t - (medie.length - 1) / 2 / FC, u: media(medie) });
   while (vista.length && vista[0].t < t - FIN - 1) vista.shift();
   while (segni.length && segni[0].t < t - FIN - 1) segni.shift();
+  while (eventiVista.length && eventiVista[0].t < t - FIN - 1) eventiVista.shift();
   if (reg) { reg.c.t.push(t - reg.t0); reg.c.mv.push(mV); reg.c.u.push(u); }
   if (distanza) { distanza.c.t.push(t); distanza.c.mv.push(mV); }
   for (const e of ril.aggiungi(t, u, mV)) {
     if (e.tipo === "interruzione") { medie = []; evento("interruzione dati"); vista.push({ t, u: NaN }); }
-    else if (e.tipo === "respiro") { if (reg && e.inizio >= reg.t0) reg.respiri.push({ ...e, inizio: e.inizio - reg.t0, picco: e.picco - reg.t0, fine: e.fine - reg.t0 }); mostraRespiro(e); }
+    else if (e.tipo === "respiro") { if (reg && e.inizio >= reg.t0) reg.respiri.push({ ...e, inizio: e.inizio - reg.t0, picco: e.picco - reg.t0, fine: e.fine - reg.t0 }); mostraRespiro(e);
+      if (!raccolta && !prova && !distanza) for (const a of avv.respiro(e, cal.rif)) scatta(a); }
     else segni.push(e);
   }
+  if (!raccolta && !prova && !distanza) for (const a of avv.passo(ril.liscio, ril.ampTipica())) scatta(a); else avv.azzera();
 }
+// ---------- Avvisi ----------
+let allarme = null, audio = null;
+function scatta(a) {
+  evento(a.testo); if (daMemoria) return;     // gia' passato: si annota soltanto
+  if (a.tipo === "fineApnea") { if (allarme && allarme.apnea) allarme = { testo: a.testo, fino: performance.now() + 4000 }; return; }
+  allarme = { testo: a.testo, apnea: a.tipo === "apnea", fino: performance.now() + 5000 }; segnala();
+}
+function segnala() { if (cfgAvvisi.suono) suona(); if (cfgAvvisi.vibra) vibra(); }
+function preparaAudio() {                     // i browser danno il suono solo dopo un tocco
+  if (!cfgAvvisi.suono) return; try { const A = window.AudioContext || window.webkitAudioContext; if (navigator.audioSession) navigator.audioSession.type = "playback"; if (!audio) audio = new A(); if (audio.state !== "running") audio.resume().catch(() => { }); } catch { } }
+addEventListener("pointerdown", preparaAudio); addEventListener("click", preparaAudio);
+function suona() { try { if (!audio) return; for (const k of [0, 0.8]) { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + 0.05 + k; o.frequency.value = 660; o.connect(g); g.connect(audio.destination);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.4, t + 0.03); g.gain.setValueAtTime(0.4, t + 0.45); g.gain.linearRampToValueAtTime(0, t + 0.5); o.start(t); o.stop(t + 0.52); } } catch { } }
+function vibra() {                            // il telefono se puo' (Android), e il motorino sul XIAO se c'e'
+  try { if (navigator.vibrate) navigator.vibrate([500, 300, 500]); } catch { }
+  if (comandi) { const b = new DataView(new ArrayBuffer(6)); b.setUint8(0, 2); b.setUint16(1, 500, true); b.setUint16(3, 300, true); b.setUint8(5, 2); scrivi(b.buffer); }
+}
+const CAMPI = { aApnea: "apnea", aApneaS: "apneaS", aCorto: "corto", aCortoS: "cortoS", aPiccolo: "piccolo", aPiccoloP: "piccoloP", aSuono: "suono", aVibra: "vibra" };
+function mostraAvvisi() {
+  for (const [id, k] of Object.entries(CAMPI)) if ($(id).type === "checkbox") $(id).checked = cfgAvvisi[k]; else if (document.activeElement !== $(id)) $(id).value = cfgAvvisi[k];
+  $("aCortoFr").textContent = `cioè oltre ${it(60 / cfgAvvisi.cortoS, 0)} atti/min`;
+  const n = []; if (cfgAvvisi.piccolo && !cal.rif) n.push("Per i respiri superficiali serve prima il passo 3 della taratura.");
+  if (cfgAvvisi.vibra) n.push((navigator.vibrate ? "Questo browser prevede la vibrazione del telefono. " : "Questo browser non permette alle pagine web di far vibrare il telefono. ") + (comandi ? "Il comando va anche al motorino sul pin D1 del XIAO, se montato." : "Il motorino sul XIAO richiede il programma versione 5 e il collegamento Bluetooth."));
+  $("nAvvisi").textContent = n.join(" ");
+}
+for (const [id, k] of Object.entries(CAMPI)) $(id).onchange = () => { const e = $(id);
+  if (e.type === "checkbox") cfgAvvisi[k] = e.checked; else { const v = parseFloat(e.value); if (v >= +e.min && v <= +e.max) cfgAvvisi[k] = v; e.value = cfgAvvisi[k]; }
+  try { localStorage.setItem("respiro.avvisi", JSON.stringify(cfgAvvisi)); } catch { } avv.azzera(); mostraAvvisi(); if (reg) evento("soglie: " + riassuntoAvvisi()); };
+const riassuntoAvvisi = () => { const c = cfgAvvisi, v = []; if (c.apnea) v.push(`apnea ${c.apneaS} s`); if (c.corto) v.push(`corti ${c.cortoS} s`); if (c.piccolo) v.push(`superficiali ${c.piccoloP}%`); return v.join("; ") || "nessuna"; };
+$("bAvviso").onclick = () => { allarme = { testo: "prova avviso", fino: performance.now() + 3000 }; preparaAudio(); segnala(); };
 function evento(testo) { if (tOra == null) return; eventiVista.push({ t: tOra, testo }); if (reg) reg.eventi.push({ t: tOra - reg.t0, testo }); }
-function ricomincia() { ril = new Rilevatore(cal.rif); vista = []; segni = []; medie = []; $("tab").replaceChildren(); }
+function ricomincia() { ril = new Rilevatore(cal.rif); avv.azzera(); vista = []; segni = []; medie = []; $("tab").replaceChildren(); }
 
 // ---------- Collegamenti ----------
-let chiudi = null, fonte = "";
-function collegato(nome, f) { fonte = nome; chiudi = f; ril.azzera(); stato("ok", "Collegato: " + nome); for (const b of ["bBle", "bUsb", "bDemo"]) $(b).hidden = true; $("bStacca").hidden = false; $("bReg").disabled = false; }
-function scollegato(msg) { chiudi = null; bat = null; $("batteria").hidden = true; stato(msg ? "err" : "", msg || "Non collegato"); for (const b of ["bBle", "bUsb", "bDemo"]) $(b).hidden = b === "bUsb" && !navigator.serial; $("bStacca").hidden = true; if (!reg) $("bReg").disabled = true; }
+let veglia = null, chiudi = null, fonte = "";
+function collegato(nome, f) { fonte = nome; chiudi = f; if (!reg) ril.azzera(); stato("ok", "Collegato: " + nome); for (const b of ["bBle", "bUsb", "bDemo"]) $(b).hidden = true; $("bStacca").hidden = false; $("bReg").disabled = false; sveglia(); }
+async function sveglia() {                    // lo schermo resta acceso finche' si e' collegati
+  try { if (chiudi && document.visibilityState === "visible" && (!veglia || veglia.released)) veglia = await navigator.wakeLock.request("screen"); } catch { }
+}
+document.addEventListener("visibilitychange", sveglia);
+function scollegato(msg) { chiudi = null; if (veglia) { veglia.release().catch(() => { }); veglia = null; } bat = null; $("batteria").hidden = true; stato(msg ? "err" : "", msg || "Non collegato"); for (const b of ["bBle", "bUsb", "bDemo"]) $(b).hidden = b === "bUsb" && !navigator.serial; $("bStacca").hidden = true; if (!reg) $("bReg").disabled = true; }
 function stato(cl, testo) { $("stato").className = "stato " + cl; $("stato").textContent = testo; }
 function avvisa(t) { $("avviso").hidden = !t; $("avviso").textContent = t || ""; }
 
-function pacchetto(dv) {
-  const p = leggiPacchetto(dv); ricevuti++;
-  if (contaPrec != null) { const salto = (p.contatore - contaPrec - 1) & 0xffff; if (salto < 1000) persi += salto; }
-  contaPrec = p.contatore; if (p.batteria) batteria(p.batteria); for (const m of p.misure) misura(m.mV, m.ms);
+// Ogni pacchetto porta il tempo del XIAO: se manca un pezzo, durante una registrazione, lo si chiede alla
+// memoria del XIAO e intanto si mettono in coda i nuovi, cosi' le misure entrano sempre in ordine.
+let bt = null, comandi = null, memoria = 0, avvio = null, ultimoMs = null, rec = null, daMemoria = false, codaGatt = Promise.resolve();
+function pacchetto(dv) { const p = leggiPacchetto(dv); ricevuti++; if (p.batteria) batteria(p.batteria); if (rec) rec.coda.push(p); else elabora(p); }
+function elabora(p) {                         // false: manca un pezzo, l'ho chiesto
+  const m0 = p.misure[0].ms;
+  if (ultimoMs != null) {
+    if (m0 < ultimoMs - 2000) ultimoMs = null;                       // il XIAO e' ripartito
+    else if (m0 < ultimoMs - 20) return true;                        // gia' visto
+    else if (m0 - ultimoMs > 45) {
+      if (comandi && memoria && reg && !p.arreso) { rec = { da: ultimoMs, a: m0, coda: [p], tentativi: 0, mosso: 0 }; chiediStoria(); return false; }
+      const k = Math.round((m0 - ultimoMs - 10) / 50); if (k < 1000) persi += k;
+    }
+  }
+  for (const m of p.misure) misura(m.mV, m.ms); ultimoMs = p.misure[p.misure.length - 1].ms; return true;
+}
+const scrivi = b => { const c = comandi; if (!c) return Promise.resolve(); return codaGatt = codaGatt.then(() => c.writeValueWithResponse ? c.writeValueWithResponse(b) : c.writeValue(b)).catch(() => { }); };   // una scrittura alla volta
+function chiediStoria() { rec.mosso = performance.now(); const b = new DataView(new ArrayBuffer(9)); b.setUint8(0, 1); b.setUint32(1, Math.max(0, ultimoMs - 10), true); b.setUint32(5, Math.max(0, rec.a - 20), true); scrivi(b.buffer); }
+function storia(dv) {
+  if (!rec) return; const r = leggiStoria(dv); rec.mosso = performance.now();
+  if (r.fine != null) { if (r.fine === Math.max(0, rec.a - 20)) fineStoria(); return; }
+  daMemoria = true; for (const b of r.blocchi) if (b[0].ms >= ultimoMs - 20 && b[0].ms < rec.a - 20) { for (const m of b) misura(m.mV, m.ms); ultimoMs = b[4].ms; rec.tentativi = 0; } daMemoria = false;
+}
+function fineStoria() {
+  const r = rec, presi = (ultimoMs - r.da) / 1000; rec = null; if (presi > 5) evento(`dati recuperati dal XIAO, ${Math.round(presi)} s`);
+  r.coda[0].arreso = true; daMemoria = r.coda.length > 100; while (r.coda.length) if (!elabora(r.coda.shift())) { rec.coda.push(...r.coda); break; } daMemoria = false;
+}
+function controllaStoria() {                  // senza notizie da 4 s: richiede; dopo 3 volte a vuoto va avanti col buco
+  if (!rec || !bt || bt.riprovo || performance.now() - rec.mosso < 4000) return;
+  if (++rec.tentativi > 3) fineStoria(); else chiediStoria();
 }
 let bat = null, batBassa = false;
 function batteria(b) {
@@ -381,25 +511,37 @@ async function bluetooth() {
   avvisa(""); stato("att", "Cerco il dispositivo…");
   let disp; try { disp = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVIZIO] }] }); }
   catch (e) { stato("", "Non collegato"); return avvisa(await perche(e, "bluetooth")); }
-  let voluto = true;
-  const apri = async () => { const s = await disp.gatt.connect(), c = await (await s.getPrimaryService(SERVIZIO)).getCharacteristic(DATI);
-    c.addEventListener("characteristicvaluechanged", e => pacchetto(e.target.value)); await c.startNotifications(); contaPrec = null; };
-  disp.addEventListener("gattserverdisconnected", async () => {
-    if (!voluto) return; evento("Bluetooth perso");
-    for (let i = 0; i < 60 && voluto; i++) { stato("err", "Collegamento perso, riprovo…"); await new Promise(r => setTimeout(r, 2000));
-      try { if (!voluto) return; await apri(); stato("ok", "Collegato: " + fonte); return; } catch { } }
-    if (voluto) scollegato("Collegamento perso");
-  });
+  if (bt) bt.voluto = false; const b = bt = { disp, voluto: true, riprovo: false };
+  disp.addEventListener("gattserverdisconnected", () => riconnetti(b));
   stato("att", "Collegamento in corso…");
-  try { await apri(); avvisa(""); collegato(disp.name || "Bluetooth", () => { voluto = false; disp.gatt.disconnect(); }); }
-  catch (e) { voluto = false; scollegato("Collegamento non riuscito"); avvisa("Bluetooth non riuscito: " + e.message + ". Controlla che il LED lampeggi lento e riprova."); }
+  try { await apri(b); avvisa(""); collegato(disp.name || "Bluetooth", () => { b.voluto = false; comandi = null; disp.gatt.disconnect(); }); }
+  catch (e) { b.voluto = false; scollegato("Collegamento non riuscito"); avvisa("Bluetooth non riuscito: " + e.message + ". Controlla che il LED lampeggi lento e riprova."); }
+}
+const suDati = e => pacchetto(e.target.value), suStoria = e => storia(e.target.value);
+async function apri(b) {
+  const sv = await (await b.disp.gatt.connect()).getPrimaryService(SERVIZIO); let com = null, info = null;
+  try { com = await sv.getCharacteristic(COMANDI); const v = await com.readValue(); info = { avvio: v.getUint32(0, true), memoria: v.getUint32(4, true) };
+    const st = await sv.getCharacteristic(STORIA); st.addEventListener("characteristicvaluechanged", suStoria); await st.startNotifications(); } catch { com = info = null; }   // programma vecchio sul XIAO: si va avanti senza memoria
+  if (!b.voluto) return;
+  if (!info || info.avvio !== avvio) { ultimoMs = null; if (rec) { const c = rec.coda; rec = null; c.forEach(elabora); } }   // riacceso: la memoria di prima non c'e' piu'
+  comandi = com; avvio = info && info.avvio; memoria = info ? info.memoria : 0; codaGatt = Promise.resolve(); mostraAvvisi();
+  const c = await sv.getCharacteristic(DATI); c.addEventListener("characteristicvaluechanged", suDati); await c.startNotifications();
+  if (rec) chiediStoria();
+}
+async function riconnetti(b) {                // durante una registrazione riprova finche' non torna
+  if (b.riprovo || !b.voluto || !chiudi) return; b.riprovo = true; comandi = null; evento("Bluetooth perso");
+  for (let i = 0; (i < 60 || reg) && b.voluto; i++) {
+    await new Promise(r => setTimeout(r, i ? 2000 : 300)); if (!b.voluto) break;
+    try { await Promise.race([apri(b), new Promise((_, no) => setTimeout(() => no(new Error("tempo scaduto")), 15000))]); b.riprovo = false; ultimoArrivo = performance.now() / 1000; sveglia(); return; }
+    catch { try { b.disp.gatt.disconnect(); } catch { } } }
+  b.riprovo = false; if (b.voluto) { b.voluto = false; scollegato("Collegamento perso"); }
 }
 async function usb() {
   if (!navigator.serial) return avvisa("Questo browser non può usare la porta USB. Apri la pagina con Chrome o Edge.");
   avvisa(""); let porta; try { porta = await navigator.serial.requestPort(); } catch (e) { return avvisa(await perche(e, "usb")); }
   try { await porta.open({ baudRate: 115200, bufferSize: 8192 }); } catch (e) { return avvisa("Porta occupata: chiudi il Monitor seriale di Arduino e riprova. (" + e.message + ")"); }
   let voluto = true; const lettore = porta.readable.getReader(), dec = new TextDecoder(); let resto = "";
-  avvisa(""); collegato("USB", () => { voluto = false; lettore.cancel().catch(() => { }); });
+  avvisa(""); ultimoMs = null; collegato("USB", () => { voluto = false; lettore.cancel().catch(() => { }); });
   try { for (;;) { const { value, done } = await lettore.read(); if (done) break;
       resto += dec.decode(value, { stream: true }); const righe = resto.split("\n"); resto = righe.pop().slice(-200);
       for (const r of righe) { const m = leggiRiga(r); if (m) m.batteria ? batteria(m.batteria) : misura(m.mV, m.ms); } } } catch { }
@@ -413,7 +555,7 @@ function dimostrazione() {                   // 14 atti/min, 8% di allungamento,
       misura(cal.zero + cal.k * campo(d) + (Math.random() - 0.5) * 1.2, base + i * 10); i++; } }, 50);
   collegato("dimostrazione (dati simulati)", () => { clearInterval(id); scollegato(); });
 }
-$("bBle").onclick = bluetooth; $("bUsb").onclick = usb; $("bDemo").onclick = dimostrazione;
+$("bBle").onclick = bluetooth; $("bUsb").onclick = usb; $("bDemo").onclick = () => reg ? avvisa("Ferma la registrazione prima di avviare la dimostrazione.") : dimostrazione();
 $("bStacca").onclick = () => { const f = chiudi; if (f) { f(); if (fonte !== "USB") scollegato(); } };
 
 // ---------- Taratura ----------
@@ -483,7 +625,7 @@ function mostraCal() {
   $("sZero").textContent = cal.metodo ? `${it(cal.zero, 1)} mV (${cal.metodo}), ${data(cal.quando)}` : "Da fare: per ora uso 1650 mV, valore teorico";
   $("sRif").className = "stato " + (cal.rif ? "ok" : "att");
   $("sRif").textContent = cal.rif ? `${it(cal.rif, 1)} a.u.; contati ${cal.rifN} atti in un minuto. ${data(cal.rifQuando)}` : "Da fare";
-  $("sInv").textContent = cal.inverti ? "Verso invertito" : "";
+  $("sInv").textContent = cal.inverti ? "Verso invertito" : ""; mostraAvvisi();
 }
 
 // ---------- Registrazione, con copia di sicurezza nel browser ogni 3 secondi ----------
@@ -491,10 +633,10 @@ const db = new Promise((ok, no) => { const r = indexedDB.open("respiro", 1);
   r.onupgradeneeded = () => { r.result.createObjectStore("blocchi", { autoIncrement: true }); r.result.createObjectStore("sessione"); };
   r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 async function tx(modo, f) { const d = await db; return new Promise((ok, no) => { const t = d.transaction(["blocchi", "sessione"], modo), r = f(t.objectStore("blocchi"), t.objectStore("sessione")); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => no(t.error); }); }
-let ultima = null, veglia = null, errCopia = false;
+let ultima = null, errCopia = false;
 async function salvaBlocco() {
-  if (!reg || reg.occupato) return; const r = reg; r.occupato = true; const a = r.salvati, b = { c: r.c.t.length, e: r.eventi.length, r: r.respiri.length };
-  try { await tx("readwrite", bl => bl.add({ t: r.c.t.slice(a.c, b.c), mv: r.c.mv.slice(a.c, b.c), u: r.c.u.slice(a.c, b.c), eventi: r.eventi.slice(a.e, b.e), respiri: r.respiri.slice(a.r, b.r) })); r.salvati = b; errCopia = false; }
+  if (!reg || reg.occupato) return; const r = reg; r.occupato = true; const a = r.salvati, b = { c: r.c.t.length, e: r.eventi.length, r: r.respiri.length }, punto = { t0: r.t0, t: tOra, ultimoMs, avvio, off: oro.off, muro: oro.muro };
+  try { await tx("readwrite", (bl, s) => { s.put({ meta: r.meta, aperta: true, punto }, "corrente"); bl.add({ t: r.c.t.slice(a.c, b.c), mv: r.c.mv.slice(a.c, b.c), u: r.c.u.slice(a.c, b.c), eventi: r.eventi.slice(a.e, b.e), respiri: r.respiri.slice(a.r, b.r) }); }); r.salvati = b; errCopia = false; }
   catch { errCopia = true; } r.occupato = false;
 }
 async function avviaReg() {
@@ -502,15 +644,17 @@ async function avviaReg() {
   if (raccolta || prova || distanza) return avvisa("Aspetta la fine della misura di taratura.");
   if (ultima && !ultima.scaricata && !confirm("La registrazione precedente non è stata scaricata. La sostituisco?")) return;
   const codice = ($("iCodice").value.trim() || "senza-codice").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9_-]+/g, "-"), ora = new Date();
-  const meta = { codice, inizio: ora.toISOString(), dispositivo: fonte, frequenza_Hz: FC, zero_mV: num(cal.zero, 2), sensibilita_mV_G: num(cal.k, 4), metodo_zero: cal.metodo || "non tarato", invertito: cal.inverti ? 1 : 0, riferimento_au: cal.rif ? num(cal.rif, 3) : "non misurato", batteria_inizio_mV: bat && bat.mV ? bat.mV : "non misurata" };
+  const meta = { codice, inizio: ora.toISOString(), dispositivo: fonte, frequenza_Hz: FC, zero_mV: num(cal.zero, 2), sensibilita_mV_G: num(cal.k, 4), soglie_avvisi: riassuntoAvvisi(), metodo_zero: cal.metodo || "non tarato", invertito: cal.inverti ? 1 : 0, riferimento_au: cal.rif ? num(cal.rif, 3) : "non misurato", batteria_inizio_mV: bat && bat.mV ? bat.mV : "non misurata" };
   try { await tx("readwrite", (b, s) => { b.clear(); s.put({ meta, aperta: true }, "corrente"); }); } catch { errCopia = true; }
   $("scarichi").hidden = true; $("recupero").hidden = true; $("tab").replaceChildren();
-  reg = { meta, t0: tOra, c: { t: [], mv: [], u: [] }, eventi: [], respiri: [], salvati: { c: 0, e: 0, r: 0 } };
-  $("bReg").textContent = "Ferma e salva"; $("bEvento").disabled = false; $("iCodice").disabled = true;
-  try { veglia = await navigator.wakeLock.request("screen"); } catch { }
+  reg = { meta, t0: tOra, c: { t: [], mv: [], u: [] }, eventi: [], respiri: [], salvati: { c: 0, e: 0, r: 0 } }; regAttiva();
+}
+function regAttiva() { $("bReg").disabled = false; $("bReg").textContent = "Ferma e salva"; $("bEvento").disabled = false; $("iCodice").disabled = true;
 }
 async function fermaReg() {
-  const r = reg; await salvaBlocco(); reg = null; ultima = r; veglia && veglia.release().catch(() => { }); veglia = null;
+  if (rec && chiudi && bt && !bt.riprovo) return avvisa("Sto recuperando i dati conservati dal XIAO: aspetta che finisca, poi ferma la registrazione.");
+  if (bt && bt.riprovo && !confirm("Il dispositivo non è collegato: i dati ancora nella sua memoria andrebbero persi. Fermo lo stesso?")) return;
+  rec = null; const r = reg; while (r.occupato) await new Promise(k => setTimeout(k, 20)); await salvaBlocco(); reg = null; ultima = r;
   $("bReg").textContent = "Registra"; $("bReg").disabled = !chiudi; $("bEvento").disabled = true; $("iCodice").disabled = false; $("scarichi").hidden = false;
   if (IOS) avvisa("Registrazione finita. Premi Scarica tracciato e scegli Salva su File."); else scaricaGrezzo();
   try { await tx("readwrite", (b, s) => s.put({ meta: r.meta, aperta: false }, "corrente")); } catch { }
@@ -529,11 +673,20 @@ const segna = () => { if (!reg) return; evento($("iEvento").value.trim() || "eve
 $("bEvento").onclick = segna; $("iEvento").onkeydown = e => { if (e.key === "Enter") segna(); };
 setInterval(salvaBlocco, 3000);
 addEventListener("beforeunload", e => { if (reg) e.preventDefault(); });
-(async () => { try { const s = await tx("readonly", (b, s) => s.get("corrente")); if (s && s.aperta && !reg) { $("recupero").hidden = false; $("recuperoTesto").textContent = `La registrazione ${s.meta.codice} del ${data(s.meta.inizio)} si è interrotta prima del salvataggio.`; } } catch { } })();
-$("bRecupera").onclick = async () => { const s = await tx("readonly", (b, s) => s.get("corrente")), bl = await tx("readonly", b => b.getAll());
-  const c = { t: [], mv: [], u: [] }, eventi = [], respiri = []; for (const b of bl) { for (const k of ["t", "mv", "u"]) for (const x of b[k]) c[k].push(x); eventi.push(...b.eventi); respiri.push(...b.respiri); }
+(async () => { try { const s = await tx("readonly", (b, s) => s.get("corrente")); if (s && s.aperta && !reg) { $("recupero").hidden = false; $("bRiprendi").hidden = !(s.punto && s.punto.avvio && s.punto.ultimoMs != null); $("recuperoTesto").textContent = `La registrazione ${s.meta.codice} del ${data(s.meta.inizio)} si è interrotta prima del salvataggio.` + ($("bRiprendi").hidden ? "" : " Se il XIAO è rimasto acceso, puoi riprenderla: i dati mancanti sono nella sua memoria."); } } catch { } })();
+async function caricaCopia() {
+  const s = await tx("readonly", (b, s) => s.get("corrente")), bl = await tx("readonly", b => b.getAll()), c = { t: [], mv: [], u: [] }, eventi = [], respiri = [];
+  for (const b of bl) { for (const k of ["t", "mv", "u"]) for (const x of b[k]) c[k].push(x); eventi.push(...b.eventi); respiri.push(...b.respiri); } return { s, c, eventi, respiri };
+}
+$("bRecupera").onclick = async () => { const { s, c, eventi, respiri } = await caricaCopia();
   ultima = { meta: { ...s.meta, nota: "recuperata dopo una chiusura improvvisa" }, c, eventi, respiri }; scaricaGrezzo(); $("scarichi").hidden = false; $("recupero").hidden = true;
   await tx("readwrite", (b, x) => x.put({ meta: s.meta, aperta: false }, "corrente")); };
+$("bRiprendi").onclick = async () => {        // si riparte dall'ultima misura salvata: il resto lo ha il XIAO
+  if (chiudi || reg) return avvisa("Prima premi Scollega, poi riprendi la registrazione."); const { s, c, eventi, respiri } = await caricaCopia(), p = s.punto;
+  reg = { meta: s.meta, t0: p.t0, c, eventi, respiri, salvati: { c: c.t.length, e: eventi.length, r: respiri.length } };
+  oro = new Orologio(); oro.off = p.off; oro.ult = tOra = p.t; oro.muro = p.muro; ultimoMs = p.ultimoMs; avvio = p.avvio; ricomincia();
+  ril.respiri = respiri.map(r => ({ ...r, inizio: r.inizio + p.t0, picco: r.picco + p.t0, fine: r.fine + p.t0 })); evento("pagina riaperta");
+  $("iCodice").value = s.meta.codice; regAttiva(); $("recupero").hidden = true; avvisa("Registrazione ripresa. Ora premi Collega Bluetooth."); };
 $("bButta").onclick = async () => { await tx("readwrite", (b, s) => { b.clear(); s.delete("corrente"); }); $("recupero").hidden = true; };
 
 // ---------- Schermo ----------
@@ -545,11 +698,16 @@ function mostraRespiro(r) {
 setInterval(() => {
   const muto = chiudi && performance.now() / 1000 - ultimoArrivo > 1.5, r = tOra == null ? null : ril.riassunto(tOra);
   const fermo = !r || r.fermo || muto || erroreSensore;
-  $("vFr").textContent = fermo ? "–" : it(r.fr, 1); $("nFr").textContent = r && r.fermo ? "nessun respiro riconosciuto da oltre 10 s" : r ? `media ultimi ${r.k} respiri` : "servono 2 respiri completi";
+  $("vFr").textContent = fermo ? "–" : it(r.fr, 1); $("nFr").textContent = r && r.fermo ? "nessun respiro riconosciuto da oltre 10 s" : r && r.k >= MIN_RESPIRI ? `media ultimi ${MIN_RESPIRI} respiri` : `servono ${MIN_RESPIRI} respiri: ${r ? r.k : 0} di ${MIN_RESPIRI}`;
   $("vAmp").textContent = fermo ? "–" : it(r.ultimo.amp, 1); $("vAmp5").textContent = fermo ? "–" : it(r.amp, 1); $("nAmp").textContent = fermo ? "massimo meno minimo del respiro" : `massimo meno minimo; ${it(r.ultimo.ampmV, 1)} mV`;
   $("nRif").textContent = cal.rif && !fermo ? `${it(100 * r.amp / cal.rif, 0)}% del respiro tranquillo` : cal.rif ? "" : "riferimento non misurato";
-  $("vTi").textContent = fermo ? "–" : `${it(r.ultimo.tI, 1)} / ${it(r.ultimo.tE, 1)}`; $("nN").textContent = `${r ? r.n : 0} respiri contati`;
-  if (chiudi) { if (muto) stato("err", "Nessun dato in arrivo"); else if (erroreSensore) stato("err", "Il sensore non risponde: controlla i fili dell'ADS1115");
+  $("vTi").textContent = fermo ? "–" : `${it(r.ultimo.tI, 1)} / ${it(r.ultimo.tE, 1)}`;
+  $("cFr").textContent = $("vFr").textContent; $("cnFr").textContent = fermo || r.k < MIN_RESPIRI ? $("nFr").textContent : ""; $("cAmp").textContent = $("vAmp").textContent; $("cIe").textContent = $("vTi").textContent; $("nN").textContent = `${r ? r.n : 0} respiri contati`;
+  $("nMem").textContent = !chiudi || fonte === "USB" || !bt || !bt.voluto ? "" : !comandi ? "Se esci dalla pagina i dati si interrompono: per conservarli serve il programma versione 5 sul XIAO." : memoria > 600 ? `Se esci dalla pagina, il XIAO conserva fino a ${Math.round(memoria / 3600)} ore di misure e le restituisce al ritorno.` : `Se esci dalla pagina, il XIAO conserva solo ${Math.round(memoria / 60)} minuti. In Arduino scegli Strumenti > PSRAM > OPI PSRAM e ricarica il programma.`;
+  controllaStoria(); if (bt && chiudi && fonte !== "USB" && bt.voluto && !bt.riprovo && performance.now() / 1000 - ultimoArrivo > 6) { try { bt.disp.gatt.disconnect(); } catch { } riconnetti(bt); }   // collegato solo di nome
+  if (allarme && !(allarme.apnea && avv.apnea) && performance.now() > allarme.fino) allarme = null;
+  $("sAvviso").hidden = !allarme; $("onda").classList.toggle("allarme", !!allarme); if (allarme) { const x = allarme.apnea && avv.apnea ? `apnea: ${it(tOra - avv.apnea.da, 0)} s` : allarme.testo; if ($("sAvviso").textContent !== x) $("sAvviso").textContent = x; }
+  if (chiudi) { if (bt && bt.riprovo) stato("err", "Collegamento perso, riprovo…"); else if (rec) stato("att", `Recupero i dati conservati dal XIAO: ${Math.min(99, Math.round(100 * (ultimoMs - rec.da) / (rec.a - rec.da)))}%`); else if (muto) stato("err", "Nessun dato in arrivo"); else if (erroreSensore) stato("err", "Il sensore non risponde: controlla i fili dell'ADS1115");
     else { const q = persi / Math.max(1, persi + ricevuti); stato(q > 0.02 ? "att" : "ok", `Collegato: ${fonte}` + (q > 0.02 ? `, persi ${it(100 * q, 0)}% dei dati` : "")); } }
   const s = $("sTens");
   if (!chiudi || ultimiMv.length < 300) { s.className = "stato"; s.textContent = "In attesa del segnale"; }
@@ -558,20 +716,54 @@ setInterval(() => {
     else if (o < 100) { s.className = "stato att"; s.textContent = `${it(o, 0)} mV dallo zero: magnete lontano, allenta un po' la fascia o riavvicinalo`; }
     else if (o > 700) { s.className = "stato att"; s.textContent = `${it(o, 0)} mV dallo zero: magnete troppo vicino, stringi un po' la fascia o allontanalo`; }
     else { s.className = "stato ok"; s.textContent = `${it(o, 0)} mV dallo zero a fine espirazione: va bene (100–700)`; } }
-  avanzaProva(); avanzaDistanza();
+  avanzaProva(); avanzaDistanza(); adatta();
+  const st = $("stato").className, prob = !/ ok/.test(st); $("cStato").className = prob ? st : reg ? "stato err" : "stato"; $("cStato").hidden = !prob && !reg;   // in modalita' monitor: solo problemi o registrazione
+  $("cStato").textContent = prob ? $("stato").textContent : reg ? "Registro " + $("sReg").textContent.replace(/^\D+(\d+:\d+).*$/, "$1") : "";
   if (reg) { const n = Math.max(0, tOra - reg.t0) | 0; $("sReg").className = "stato " + (errCopia ? "att" : "err"); $("sReg").textContent = `In registrazione ${String(n / 60 | 0).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}, ${reg.respiri.length} respiri` + (errCopia ? ". Copia di sicurezza non riuscita: non chiudere la pagina" : ""); }
   else { $("sReg").className = "stato"; $("sReg").textContent = !ultima ? "Ferma" : ultima.scaricata ? (IOS ? "Salvata" : "Salvata nella cartella Download") : "Finita, da scaricare"; }
 }, 250);
 
+try { finestra = +localStorage.getItem("respiro.finestra") || 0; } catch { }
+if (![5, 10, 15, 30, 60].includes(finestra)) finestra = Math.min(innerWidth, innerHeight) < 600 ? 15 : 60;
+$("iFin").value = finestra;
+$("iFin").onchange = () => { finestra = +$("iFin").value; try { localStorage.setItem("respiro.finestra", finestra); } catch { } $("iFin").blur(); };
+
+// ---------- Schermo intero: da solo girando il telefono, oppure col pulsante ----------
+let manuale = false;
+function adatta() {
+  const largo = innerWidth > innerHeight, scrive = document.activeElement && document.activeElement.tagName === "INPUT";   // la tastiera aperta non e' una rotazione
+  const girato = largo && innerHeight <= 500 && matchMedia("(pointer: coarse)").matches && !scrive;
+  document.body.classList.toggle("monitor", manuale || girato); document.body.classList.toggle("ruotato", manuale && !largo);
+  $("bIntero").hidden = girato && !manuale; $("bIntero").textContent = manuale ? "Esci" : "Schermo intero";
+}
+$("bIntero").onclick = async () => {
+  manuale = !manuale; adatta();
+  try {                                      // dove esiste (Android, PC); su iPhone bastano gli stili
+    if (manuale) { await document.documentElement.requestFullscreen(); await screen.orientation.lock("landscape"); }
+    else if (document.fullscreenElement) await document.exitFullscreen();
+  } catch { }
+  adatta();
+};
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) { manuale = false; adatta(); } });
+addEventListener("keydown", e => { if (e.key === "Escape" && manuale) { manuale = false; adatta(); } });
+addEventListener("resize", adatta); addEventListener("orientationchange", () => setTimeout(adatta, 150)); adatta();
+
+// Tempo mostrato: scorre liscio anche se i dati arrivano a gruppi, senza mai superare l'ultima misura.
+let scarto = null;
+function adesso() {
+  const muro = performance.now() / 1000, d = tOra - ultimoArrivo;
+  if (scarto == null || Math.abs(d - scarto) > 0.5) scarto = d; else scarto += (d - scarto) * 0.02;
+  return Math.min(tOra, muro + scarto - 0.06);
+}
 const tela = $("tela"), cx = tela.getContext("2d"); let topo = null, lim = null;
 tela.onpointermove = e => { topo = e.offsetX; }; tela.onpointerleave = () => { topo = null; $("lettura").textContent = ""; };
 function disegna() {
   requestAnimationFrame(disegna);
   const w = tela.clientWidth, h = tela.clientHeight, r = devicePixelRatio; if (tela.width !== (w * r | 0) || tela.height !== (h * r | 0)) { tela.width = w * r | 0; tela.height = h * r | 0; }
   const css = getComputedStyle(document.documentElement), C = n => css.getPropertyValue(n).trim(); cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, w, h); cx.font = "12px system-ui, sans-serif";
-  const sx = 46, dx = 12, su = 18, gi = 24, X = t => sx + (t - (tOra - FIN)) / FIN * (w - sx - dx);
-  const val = vista.filter(p => isFinite(p.u) && p.t >= tOra - FIN);
-  if (val.length < 2) { cx.fillStyle = C("--testo2"); cx.textAlign = "center"; cx.fillText("Collega il dispositivo, oppure premi Dimostrazione", w / 2, h / 2); return; }
+  const ora = tOra == null ? 0 : adesso(), F = finestra, sx = 40, dx = 12, su = 18, gi = 24, X = t => sx + (t - (ora - F)) / F * (w - sx - dx);
+  const val = vista.filter(p => isFinite(p.u) && p.t >= ora - Math.max(F, 30));   // scala su almeno 30 s: con finestre corte non "respira" anche l'asse
+  if (val.length < 2) { cx.fillStyle = C("--testo2"); cx.textAlign = "center"; cx.fillText(document.body.classList.contains("monitor") ? "Gira il telefono in verticale per collegare il dispositivo" : "Collega il dispositivo, oppure premi Dimostrazione", w / 2, h / 2); return; }
   let a = Infinity, b = -Infinity; for (const p of val) { if (p.u < a) a = p.u; if (p.u > b) b = p.u; }
   const mez = (a + b) / 2, amp = Math.max(2, b - a) * 0.58, mira = [mez - amp, mez + amp];
   lim = lim && Math.abs(lim[0] - mira[0]) < 60 ? [lim[0] + (mira[0] - lim[0]) * 0.08, lim[1] + (mira[1] - lim[1]) * 0.08] : mira;
@@ -580,17 +772,17 @@ function disegna() {
   cx.lineWidth = 1; cx.strokeStyle = C("--linea"); cx.fillStyle = C("--testo2"); cx.textAlign = "right";
   for (let v = Math.ceil(lim[0] / passo) * passo; v <= lim[1]; v += passo) { cx.beginPath(); cx.moveTo(sx, Y(v)); cx.lineTo(w - dx, Y(v)); cx.stroke(); cx.fillText(it(v, passo < 1 ? 1 : 0), sx - 6, Y(v) + 4); }
   cx.textAlign = "left"; cx.fillText("a.u., in alto = inspirazione", sx, 11); cx.textAlign = "center";
-  for (let k = 0; k <= 60; k += 10) cx.fillText(k ? `−${k} s` : "ora", Math.min(X(tOra - k), w - 16), h - 6);
-  for (const e of eventiVista) if (e.t > tOra - FIN) { cx.strokeStyle = C("--testo2"); cx.setLineDash([4, 4]); cx.beginPath(); cx.moveTo(X(e.t), su); cx.lineTo(X(e.t), h - gi); cx.stroke(); cx.setLineDash([]); cx.textAlign = X(e.t) > w - 140 ? "right" : "left"; cx.fillText(" " + e.testo + " ", X(e.t), su + 12); }
+  const pt = { 5: 1, 10: 2, 15: 5, 30: 5, 60: 10 }[F]; for (let k = 0; k <= F; k += pt) cx.fillText(k ? `−${k} s` : "ora", Math.min(X(ora - k), w - 16), h - 6);
+  for (const e of eventiVista) if (e.t > ora - F) { cx.strokeStyle = C("--testo2"); cx.setLineDash([4, 4]); cx.beginPath(); cx.moveTo(X(e.t), su); cx.lineTo(X(e.t), h - gi); cx.stroke(); cx.setLineDash([]); cx.textAlign = X(e.t) > w - 140 ? "right" : "left"; cx.fillText(" " + e.testo + " ", X(e.t), su + 12); }
   cx.save(); cx.beginPath(); cx.rect(sx, 0, w - sx - dx + 6, h); cx.clip();
   cx.strokeStyle = C("--serie"); cx.lineWidth = 2; cx.lineJoin = "round"; cx.beginPath(); let giu = false, prec = null;
   for (const p of vista) { if (!isFinite(p.u) || (prec != null && p.t - prec > 0.3)) giu = false; if (isFinite(p.u)) { giu ? cx.lineTo(X(p.t), Y(p.u)) : cx.moveTo(X(p.t), Y(p.u)); giu = true; prec = p.t; } } cx.stroke();
   for (const s of segni) { cx.beginPath(); cx.arc(X(s.t), Y(s.s), 5, 0, 7); cx.fillStyle = s.tipo === "massimo" ? C("--serie") : C("--sup"); cx.fill(); cx.strokeStyle = s.tipo === "massimo" ? C("--sup") : C("--serie"); cx.lineWidth = 2; cx.stroke(); }
   cx.restore();
-  if (topo != null && topo > sx) { const t = tOra - FIN + (topo - sx) / (w - sx - dx) * FIN; let m = null; for (const p of val) if (!m || Math.abs(p.t - t) < Math.abs(m.t - t)) m = p;
-    if (m) { cx.strokeStyle = C("--testo2"); cx.lineWidth = 1; cx.beginPath(); cx.moveTo(X(m.t), su); cx.lineTo(X(m.t), h - gi); cx.stroke(); $("lettura").textContent = `${it(tOra - m.t, 1)} s fa: ${it(m.u, 1)} a.u.`; } }
+  if (topo != null && topo > sx) { const t = ora - F + (topo - sx) / (w - sx - dx) * F; let m = null; for (const p of val) if (!m || Math.abs(p.t - t) < Math.abs(m.t - t)) m = p;
+    if (m) { cx.strokeStyle = C("--testo2"); cx.lineWidth = 1; cx.beginPath(); cx.moveTo(X(m.t), su); cx.lineTo(X(m.t), h - gi); cx.stroke(); $("lettura").textContent = `${it(ora - m.t, 1)} s fa: ${it(m.u, 1)} a.u.`; } }
 }
-mostraCal(); mostraProve(); disegna();
+mostraCal(); mostraProve(); mostraAvvisi(); disegna();
 if (!navigator.serial) $("bUsb").hidden = true;
 if (IOS && !navigator.bluetooth) avvisa(NO_BT_IOS);
 if (window.top !== window) avvisa("La pagina è aperta dentro un'anteprima, che non può usare Bluetooth né USB. Scarica il file sul PC e aprilo con Chrome o Edge.");
