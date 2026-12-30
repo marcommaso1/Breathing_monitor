@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Monitor respiro</title>
+<style>
+:root{color-scheme:light;--piano:#f5f5f4;--sup:#fff;--testo:#191919;--testo2:#666;--linea:#e2e2e0;--serie:#257de0;--guida:rgba(96,190,250,.45);--ok:#0aac23;--att:#fbb315;--err:#dc3c3d;--bott:#1b64be}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--piano:#111;--sup:#191919;--testo:#efefef;--testo2:#9c9c9c;--linea:#333;--serie:#338ced;--guida:rgba(130,205,250,.36);--bott:#2370cd}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--piano);color:var(--testo);font:15px/1.45 system-ui,"Segoe UI",sans-serif}
+main,.vista{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+main{max-width:1180px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+h1{font-size:20px;margin:0 auto 0 0}h2{font-size:16px;margin:0 0 8px}h3{font-size:15px;margin:0 0 4px}
+.scheda{background:var(--sup);border:1px solid var(--linea);border-radius:10px;padding:14px;min-width:0}
+button{font:inherit;padding:7px 13px;border-radius:7px;border:1px solid var(--linea);background:var(--sup);color:var(--testo);cursor:pointer}
+button.pr{background:var(--bott);border-color:var(--bott);color:#fff}button.stop{background:var(--err);border-color:var(--err);color:#fff}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--serie);outline-offset:2px}
+input,select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--linea);border-radius:7px;background:var(--sup);color:var(--testo);min-width:0}
+input[type=range]{padding:0;border:0;width:100%;background:transparent;accent-color:var(--bott)}
+textarea{width:100%;min-height:62px;resize:vertical}
+.num{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.num .v{font-size:40px;font-weight:600;line-height:1.1;white-space:nowrap}.num small{font-size:15px;font-weight:400;color:var(--testo2)}
+.et,.nota{color:var(--testo2);font-size:13.5px}.nota{margin:4px 0}
+canvas{display:block;width:100%;height:340px}
+.riga{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.riga>.sp{margin-right:auto}
+.stato::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--testo2)}
+.stato.ok::before{background:var(--ok)}.stato.att::before{background:var(--att);border-radius:2px}.stato.err::before{background:var(--err);border-radius:0;transform:rotate(45deg)}
+.due{display:grid;grid-template-columns:3fr 2fr;gap:14px;align-items:start}.due>*{min-width:0}.pila{display:grid;gap:14px}
+.passo{border-top:1px solid var(--linea);padding:12px 0}.passo:first-of-type{border-top:0;padding-top:0}
+.scorri{overflow-x:auto}.tempo{white-space:nowrap}.tempo input{width:62px}#gMisure h3{font-size:14px;margin:14px 0 2px}#gMinuti td:first-child{white-space:nowrap}#gMinuti{max-height:340px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:5px 6px;border-bottom:1px solid var(--linea)}th{font-weight:500;color:var(--testo2);font-size:13px}
+td{white-space:nowrap}td:first-child{white-space:normal}table.sx th,table.sx td{text-align:left}td button{padding:3px 10px}
+.avviso{border-left:4px solid var(--att)}
+.campi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.campi label{display:grid;gap:3px;color:var(--testo2);font-size:13.5px}.campi input,.campi select{color:var(--testo);font-size:15px;width:100%}
+.voce{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:11px 12px;margin:0 0 6px}.voce b{margin-right:auto;font-weight:600}
+.modi{display:flex;flex-wrap:wrap;gap:6px}.modi button[aria-pressed=true]{background:var(--bott);border-color:var(--bott);color:#fff}
+.cursore{padding:10px 0;border-top:1px solid var(--linea)}.cursore .testa{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.cursore .testa b{margin-right:auto}
+.zona{position:relative;height:7px;border-radius:4px;background:var(--linea);margin:2px 8px 0}.zona i{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--ok)}
+#misuratore{position:relative;height:26px;border-radius:6px;background:var(--linea);margin:10px 0}#misuratore i{position:absolute;top:0;bottom:0;background:var(--ok);opacity:.55}#misuratore b{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;border-radius:2px;background:var(--testo)}
+[hidden]{display:none!important}
+#onda{position:relative}#colonna{display:none}
+#barraFase{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:0 0 8px}#barraFase .sp{margin-right:auto}#barraFase b{font-variant-numeric:tabular-nums}
+#avanzamento{flex-basis:100%;height:4px;border-radius:2px;background:var(--linea);overflow:hidden}#avanzamento i{display:block;height:100%;background:var(--serie)}
+/* Animazione breve all'inizio di ogni fase */
+#anima{position:absolute;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;background:var(--sup);border-radius:10px;pointer-events:none;animation:velo 2.8s ease both}
+#anima i{width:84px;height:84px;border-radius:50%;background:var(--guida);border:3px solid var(--serie);animation:respira 2.8s ease-in-out both}
+#anima b{font-size:22px}
+@keyframes velo{0%{opacity:0}12%,80%{opacity:.96}100%{opacity:0}}@keyframes respira{0%{transform:scale(.35)}50%{transform:scale(1.05)}100%{transform:scale(.35)}}
+@media (prefers-reduced-motion:reduce){#anima i{animation:none}}
+/* Modalita' monitor: solo tracciato e valori. "ruotato" = telefono tenuto in verticale, contenuto girato di 90 gradi. */
+body.monitor{overflow:hidden}
+body.monitor main>*:not(#vMonitor),body.monitor #vMonitor>*:not(#onda){display:none!important}
+body.monitor #onda{position:fixed;top:0;left:0;width:100vw;height:100vh;width:100dvw;height:100dvh;z-index:9;border:0;border-radius:0;display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) clamp(130px,22%,260px);gap:0 10px;
+  padding:6px max(10px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+body.monitor.ruotato #onda{width:100vh;height:100vw;width:100dvh;height:100dvw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg);transform:translateX(100dvw) rotate(90deg);
+  padding:6px max(10px,env(safe-area-inset-bottom)) 6px max(10px,env(safe-area-inset-top))}
+body.monitor #onda h2,body.monitor .soloNormale{display:none}
+#onda.allarme{box-shadow:inset 0 0 0 5px var(--err)}
+body.monitor #testata{margin:0 0 4px!important;grid-row:1}body.monitor #barraFase{grid-row:2;margin:0 0 4px;font-size:13.5px}body.monitor #barraFase button{padding:4px 7px;font-size:13px}
+body.monitor canvas{height:100%;min-height:0;grid-row:3;grid-column:1}
+body.monitor #colonna{display:flex;flex-direction:column;justify-content:space-evenly;grid-row:1/4;grid-column:2;border-left:1px solid var(--linea);padding-left:12px;min-width:0}
+#colonna .v{font-size:clamp(26px,5.4vmax,58px);font-weight:600;line-height:1.05;white-space:nowrap;font-variant-numeric:tabular-nums}
+#colonna #cIe{font-size:clamp(19px,3.5vmax,42px)}
+@media (max-width:820px){.due{grid-template-columns:minmax(0,1fr)}.num{grid-template-columns:repeat(2,minmax(0,1fr))}.num .v{font-size:30px}input,select,textarea{font-size:16px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <button id="bIndietro" hidden>← Clienti</button>
+  <h1>Monitor respiro <small class="et">versione 9.3</small></h1>
+  <span id="stato" class="stato" role="status">Fascia non collegata</span>
+  <span id="batteria" class="et" role="status" hidden><svg width="26" height="13" viewBox="0 0 26 13" aria-hidden="true" style="vertical-align:-2px"><rect x=".75" y=".75" width="21.5" height="11.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="23.5" y="4" width="2" height="5" rx="1" fill="currentColor"/><rect id="batPieno" x="3" y="3" width="17" height="7" rx="1"/></svg> <span id="batTesto"></span></span>
+  <button id="bBle" class="pr">Collega la fascia</button>
+  <button id="bStacca" hidden>Scollega</button>
+  <button id="bImp">Impostazioni</button>
+</header>
+
+<div id="recupero" class="scheda avviso" hidden>
+  <span id="recuperoTesto"></span>
+  <div class="riga"><button id="bRiprendi" class="pr">Riprendi la registrazione</button><button id="bRecupera">Recupera e salva</button><button id="bButta">Elimina</button></div>
+</div>
+<div id="avviso" class="scheda avviso" role="alert" hidden></div>
+<noscript><div class="scheda avviso">JavaScript è disattivato in questo browser: attivalo e ricarica la pagina.</div></noscript>
+
+<!-- ===== Clienti ===== -->
+<div id="vHome" class="vista">
+  <section class="scheda" id="sArchivio">
+    <h2>Archivio</h2>
+    <div id="aScegli" hidden>
+      <p class="nota" style="margin-top:0">Scegli la cartella base del programma: qui dentro verrà creata una cartella per ogni cliente. I dati restano su questo computer.</p>
+      <div class="riga"><button id="bCartella" class="pr">Scegli la cartella</button><button id="bInterno">Usa la memoria del browser</button></div>
+    </div>
+    <div id="aRiapri" hidden>
+      <p class="nota" style="margin-top:0">Per sicurezza il browser chiede il permesso a ogni apertura.</p>
+      <div class="riga"><button id="bRiapri" class="pr">Apri l'archivio</button><button id="bAltra">Scegli un'altra cartella</button></div>
+    </div>
+    <form id="aPassword" hidden>
+      <p class="nota" id="aPwTesto" style="margin-top:0"></p>
+      <div class="riga"><input id="iPw" type="password" autocomplete="off" aria-label="Password" placeholder="Password"><input id="iPw2" type="password" autocomplete="off" aria-label="Ripeti la password" placeholder="Ripeti la password"><button id="bPw" class="pr">Apri</button></div>
+    </form>
+  </section>
+  <section class="scheda" id="sClienti" hidden>
+    <div class="riga" style="margin-top:0"><h2 class="sp" style="margin-bottom:0">Clienti</h2><input id="iCerca" type="search" placeholder="Cerca" aria-label="Cerca un cliente" style="width:150px"><button id="bNuovo" class="pr">+ Nuovo cliente</button></div>
+    <div id="lista"></div>
+    <p id="nArchivio" class="nota"></p>
+  </section>
+  <section class="scheda">
+    <div class="riga" style="margin:0"><button id="bLibero">Monitor senza cliente</button><button id="bDemo">Prova con dati simulati</button><button id="bUsb">Collega con il cavo USB</button></div>
+  </section>
+</div>
+
+<!-- ===== Anagrafica ===== -->
+<form id="vScheda" class="vista" hidden>
+  <section class="scheda">
+    <h2 id="tScheda">Nuovo cliente</h2>
+    <div class="campi">
+      <label>Nome <input id="fNome" maxlength="60" autocomplete="off"></label>
+      <label>Cognome <input id="fCognome" maxlength="60" autocomplete="off"></label>
+      <label>Data di nascita <input id="fNascita" type="date"></label>
+      <label>Sesso <select id="fSesso"><option value="">non indicato</option><option>femmina</option><option>maschio</option><option>altro</option></select></label>
+      <label>Altezza, cm <input id="fAltezza" type="number" min="40" max="230" step="1"></label>
+    </div>
+    <div class="riga" style="margin-top:14px"><button class="pr">Salva</button><button type="button" id="bAnnulla">Annulla</button></div>
+  </section>
+</form>
+
+<!-- ===== Cliente ===== -->
+<div id="vCliente" class="vista" hidden>
+  <section class="scheda">
+    <div class="riga" style="margin-top:0"><h2 id="cNome" class="sp" style="font-size:20px;margin-bottom:0"></h2><button id="bSeduta" class="pr">Nuova seduta</button><button id="bModifica">Modifica</button></div>
+    <div id="cDati" class="et"></div>
+  </section>
+  <section class="scheda"><h2>Respiro tranquillo di riferimento (baseline)</h2><div id="cBase" class="scorri"></div></section>
+  <section class="scheda"><h2>Respiro minimo e massimo</h2><div id="cMinMax" class="scorri"></div></section>
+  <section class="scheda"><h2>Sedute</h2><div id="cSedute" class="scorri"></div></section>
+  <div class="riga"><button id="bEliminaCliente">Elimina il cliente</button></div>
+</div>
+
+<!-- ===== Seduta passata ===== -->
+<div id="vSeduta" class="vista" hidden>
+  <section class="scheda">
+    <h2 id="sTitolo" style="font-size:18px"></h2>
+    <div id="sRiepilogo"></div>
+    <label class="et">Note<textarea id="sNote" maxlength="4000"></textarea></label>
+    <div class="riga"><button id="bSalvaNote" class="pr">Salva le note</button><button id="bSGrezzo">Scarica tracciato</button><button id="bSRespiri">Scarica respiri</button><button id="bEliminaSeduta">Elimina la seduta</button></div>
+  </section>
+  <section class="scheda">
+    <div class="riga" style="margin-top:0"><h2 class="sp" style="margin-bottom:0">Tracciato</h2><label class="et">Finestra <select id="rFin"><option value="30">30 s</option><option value="60" selected>1 min</option><option value="180">3 min</option><option value="600">10 min</option><option value="0">tutta la seduta</option></select></label></div>
+    <canvas id="rTela" style="height:260px" role="img" aria-label="Tracciato registrato"></canvas>
+    <input id="rPos" type="range" min="0" max="0" step="1" value="0" aria-label="Posizione nel tracciato">
+    <div id="rStato" class="nota"></div>
+  </section>
+  <section class="scheda" id="sSegmento" hidden>
+    <h2>Misure di un segmento</h2>
+    <div class="riga"><span class="tempo" role="group" aria-label="Inizio">Da <input id="gDaM" type="number" inputmode="numeric" min="0" step="1" aria-label="Inizio, minuti"> min <input id="gDaS" type="number" inputmode="numeric" min="0" max="59" step="1" aria-label="Inizio, secondi"> s</span>
+      <span class="tempo" role="group" aria-label="Fine">a <input id="gAM" type="number" inputmode="numeric" min="0" step="1" aria-label="Fine, minuti"> min <input id="gAS" type="number" inputmode="numeric" min="0" max="59" step="1" aria-label="Fine, secondi"> s</span></div>
+    <div class="riga"><button id="gTutta">Tutta la seduta</button><button id="gVista">Parte mostrata nel tracciato</button><select id="gFase" aria-label="Scegli una fase"></select></div>
+    <div id="gStato" class="stato att" hidden></div>
+    <div id="gMisure"></div>
+    <div class="riga"><label class="et">Sospiro: almeno <input id="gVolte" type="number" min="1.5" max="4" step="0.1" value="2" style="width:64px"> volte il respiro tipico</label> <label class="et">Apnea: almeno <input id="gApnea" type="number" min="5" max="60" step="1" value="10" style="width:64px"> s</label></div>
+    <p class="nota">Respiro tipico: mediana dei 20 respiri vicini. Apnea: movimento sotto il 30% del respiro tipico. La fascia vede solo l'addome: chi respira solo con il torace può sembrare in apnea.</p>
+  </section>
+</div>
+
+<!-- ===== Monitor ===== -->
+<div id="vMonitor" class="vista" hidden>
+<section id="fine" class="scheda avviso" style="border-left-color:var(--ok)" hidden>
+  <h2 id="fTitolo"></h2>
+  <div id="fRiepilogo"></div>
+  <p id="fDove" class="nota"></p>
+  <label class="et" id="fNoteBox">Note della seduta<textarea id="fNote" maxlength="4000"></textarea></label>
+  <div class="riga"><button id="bGrezzo" class="pr">Salva la registrazione</button><button id="bRespiri">Salva la tabella dei respiri</button><button id="bChiudiFine">Chiudi</button></div>
+</section>
+<section class="scheda" id="sModi">
+  <div class="riga" style="margin:0"><b id="mNome" class="sp"></b>
+    <div class="modi" role="group" aria-label="Programma"><button data-modo="monitor">Monitor</button><button data-modo="baseline">Baseline</button><button data-modo="minmax">Minimo e massimo</button><button data-modo="biofeedback">Biofeedback</button></div></div>
+  <p id="nModo" class="nota"></p>
+</section>
+<section class="scheda num" aria-label="Valori in tempo reale">
+  <div><div class="et">Frequenza respiratoria</div><div class="v"><span id="vFr">–</span> <small>atti/min</small></div><div class="et" id="nFr"></div></div>
+  <div><div class="et">Ampiezza</div><div class="v"><span id="vAmp">–</span> <small>a.u.</small></div><div class="et" id="nAmp"></div></div>
+  <div><div class="et">Inspirazione / espirazione</div><div class="v"><span id="vTi">–</span> <small>s</small></div><div class="et" id="nN"></div></div>
+  <div id="tIndice" hidden><div class="et">Frequenza × ampiezza</div><div class="v"><span id="vInd">–</span> <small>%</small></div><div id="nInd" class="stato">massimo consigliato 100%</div></div>
+</section>
+
+<section class="scheda" id="onda">
+  <div class="riga" id="testata" style="margin-top:0"><h2 style="margin:0 auto 0 0">Onda respiratoria addominale</h2>
+    <button id="bReg" class="pr" disabled>Start</button>
+    <label class="et">Finestra <select id="iFin" style="color:var(--testo)"><option value="5">5 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="30">30 s</option><option value="60">60 s</option></select></label>
+    <button id="bIntero">Schermo intero</button>
+    <span id="sAvviso" class="stato err" role="alert" hidden></span>
+    <span class="et soloNormale">● massimo &nbsp; ○ minimo</span><span class="et soloNormale" id="lettura"></span></div>
+  <div id="barraFase" hidden><b id="fNomeFase"></b><span id="fTesto" class="et sp"></span>
+    <button id="bSalta">Salta</button><button id="bMeno" aria-label="Scaglione precedente">◀<span class="soloNormale"> Più facile</span></button><button id="bPiu" aria-label="Scaglione successivo"><span class="soloNormale">Più intenso </span>▶</button><button id="bAggancia">Riallinea<span class="soloNormale"> la guida</span></button>
+    <div id="avanzamento"><i></i></div></div>
+  <canvas id="tela" role="img" aria-label="Tracciato dell'espansione addominale; verso l'alto è inspirazione. I valori di ogni respiro sono nella tabella."></canvas>
+  <div id="legenda" class="et soloNormale" hidden>Linea blu: respiro reale. Fascia azzurra larga: respiro da seguire, visibile anche oltre "ora".</div>
+  <aside id="colonna" aria-label="Valori in tempo reale">
+    <div><div class="et">Frequenza, atti/min</div><div class="v" id="cFr">–</div><div class="et" id="cnFr"></div></div>
+    <div><div class="et">Ampiezza, a.u.</div><div class="v" id="cAmp">–</div></div>
+    <div><div class="et">Insp. / esp., s</div><div class="v" id="cIe">–</div></div>
+    <div id="cIndBox" hidden><div class="et">Freq. × amp., %</div><div class="v" id="cInd">–</div></div>
+    <div id="cStato" class="stato"></div>
+  </aside>
+  <div id="anima" aria-hidden="true" hidden><i></i><b id="anTitolo"></b><span id="anTesto" class="et"></span></div>
+</section>
+<p id="nSegnale" class="scheda avviso" style="margin:0" hidden></p>
+
+<div class="due">
+<div class="pila">
+<section class="scheda" id="sBio" hidden>
+  <h2>Obiettivi del biofeedback</h2>
+  <div class="cursore" style="border-top:0"><div class="testa"><b>Durata totale</b><span id="oDurata"></span></div>
+    <input id="iDurata" type="range" min="10" max="60" step="5" aria-label="Durata totale in minuti"><div id="nDurata" class="nota"></div>
+    <div class="riga"><label><input type="checkbox" id="iLibero"> 2 minuti di respiro libero prima del training</label></div><div id="nLibero" class="nota"></div></div>
+  <div class="cursore"><div class="testa"><b>Frequenza</b><span id="oFr"></span></div>
+    <input id="iFr" type="range" min="30" max="100" step="1" aria-label="Frequenza, percentuale del riferimento"><div class="zona" id="zonaFr"><i></i></div><div id="nBioFr" class="nota"></div>
+    <div class="riga"><button id="bSei">6 atti/min</button><label class="et">Riferimento <select id="iFonte"><option value="baseline">ultima baseline</option><option value="oggi">2 minuti liberi di oggi</option></select></label></div></div>
+  <div class="cursore"><div class="testa"><b>Ampiezza</b><span id="oAmp"></span></div>
+    <input id="iAmp" type="range" min="50" max="250" step="5" aria-label="Ampiezza, percentuale del riferimento"><div id="nBioAmp" class="nota"></div></div>
+  <div class="cursore"><div class="testa"><b><label><input type="checkbox" id="iRapSi"> Rapporto inspirazione : espirazione</label></b><span id="oRap"></span></div>
+    <input id="iRap" type="range" min="0.5" max="3" step="0.1" aria-label="Durata dell'espirazione rispetto all'inspirazione">
+    <div class="riga"><button data-rap="1">1 : 1</button><button data-rap="1.5">1 : 1,5</button><button data-rap="2">1 : 2</button><span id="nBioRap" class="et"></span></div></div>
+  <div class="cursore"><label><input type="checkbox" id="iIndice"> Mostra frequenza × ampiezza e avvisa oltre il 110%</label><div id="nIndice" class="nota"></div>
+    <div class="riga"><label class="et">Un respiro è "in zona" entro il <select id="iTol"><option value="15">15%</option><option value="20">20%</option><option value="25">25%</option></select> dall'obiettivo</label></div></div>
+  <p class="nota">Si passa allo scaglione successivo dopo almeno 2 minuti, con 8 degli ultimi 10 respiri in zona. Se compaiono capogiri o formicolii, interrompi.</p>
+</section>
+<section class="scheda" id="sPrepara">
+  <h2>Preparazione</h2>
+  <div class="campi" id="campiSeduta"><label>Posizione della fascia <input id="iPos" maxlength="80"></label><label>Postura <select id="iPostura"><option>supino</option><option>semiseduto</option><option>seduto</option><option>in piedi</option><option>altro</option></select></label></div>
+  <div class="riga"><label><input type="checkbox" id="iAssesta"> 1 minuto di assestamento dopo Start</label></div><div id="nAssesta" class="nota"></div>
+  <div class="riga"><button id="bTens">Controllo tensione</button><span id="sTens" class="stato"></span></div>
+  <div id="tensione" hidden>
+    <p id="tTesto" class="nota"></p>
+    <div id="misuratore" aria-hidden="true"><i></i><b></b></div>
+    <div id="tValore" class="stato"></div>
+    <div class="riga"><button id="bTAvanti" class="pr">Ora un respiro profondo</button><button id="bTChiudi">Chiudi</button></div>
+  </div>
+</section>
+<details class="scheda" id="sAvvisi"><summary><b>Avvisi</b> <span id="nAvvisiBreve" class="et"></span></summary>
+  <div class="riga"><label><input type="checkbox" id="aApnea"> Apnea: nessun respiro per</label> <label><input id="aApneaS" type="number" min="5" max="60" step="1" style="width:70px" aria-label="Durata dell'apnea in secondi"> s</label></div>
+  <div class="riga"><label><input type="checkbox" id="aCorto"> Respiri corti: 3 di fila più brevi di</label> <label><input id="aCortoS" type="number" min="1.5" max="10" step="0.1" style="width:75px" aria-label="Durata minima del respiro in secondi"> s</label><span class="et" id="aCortoFr"></span></div>
+  <div class="riga"><label><input type="checkbox" id="aPiccolo"> Respiri superficiali: 3 di fila sotto il</label> <label><input id="aPiccoloP" type="number" min="35" max="95" step="5" style="width:70px" aria-label="Percentuale dell'ampiezza di riferimento"> %</label><span class="et">del riferimento di oggi</span></div>
+  <div class="riga"><span class="et">Quando scatta:</span><label><input type="checkbox" id="aSuono"> suono</label><label><input type="checkbox" id="aVibra"> 2 vibrazioni da 0,5 s</label><button id="bAvviso">Prova avviso</button></div>
+  <p id="nAvvisi" class="nota" role="status"></p>
+  <p class="nota">Gli avvisi scattano solo con la pagina aperta e in primo piano. Non sono un allarme medico.</p>
+</details>
+</div>
+<div class="pila">
+<section class="scheda">
+  <h2>Registrazione</h2>
+  <div id="sReg" class="stato">Ferma</div>
+  <p id="nMem" class="nota"></p>
+  <div class="riga"><input id="iEvento" placeholder="es. mani addome" aria-label="Evento da segnare" maxlength="60" style="flex:1"><button id="bEvento" disabled>Segna evento</button></div>
+</section>
+<section class="scheda">
+  <h2>Ultimi respiri</h2>
+  <div class="scorri"><table><thead><tr><th>Fine, s</th><th>Atti/min</th><th>Ampiezza</th><th>Insp. s</th><th>Esp. s</th></tr></thead><tbody id="tab"></tbody></table></div>
+</section>
+</div>
+</div>
+</div>
+
+<!-- ===== Impostazioni ===== -->
+<div id="vImp" class="vista" hidden>
+<section class="scheda">
+  <h2>Zero del sensore <span id="iFascia" class="et"></span></h2>
+  <div id="sZero" class="stato"></div>
+  <p class="nota">Vale per il sensore montato in questa fascia. Si imposta una volta sola su ogni telefono o computer.</p>
+  <div class="riga"><label>Lo conosco già: <input id="iZero" inputmode="decimal" placeholder="es. 1689,35" style="width:110px"> mV</label><button id="bZeroScrivi">Salva</button></div>
+  <details><summary>Misuralo adesso</summary>
+    <p class="nota">Con il magnete ad almeno 10 cm dal sensore e tutto fermo.</p>
+    <div class="riga"><button id="bZero">Misura lo zero (5 s)</button></div>
+  </details>
+  <details><summary>Il magnete è già incollato e non conosco lo zero</summary>
+    <p class="nota">Con la fascia tolta, tendi l'elastico e misura con un righello la distanza tra sensore e magnete. Registra almeno 3 distanze diverse, per esempio 10, 13 e 16 mm.</p>
+    <div class="riga"><label>Distanza <input id="iDist" type="number" min="4" max="35" step="0.5" value="10" style="width:80px"> mm</label>
+      <button id="bPunto">Registra punto (3 s)</button><button id="bFit">Calcola</button><button id="bPuntiVia">Azzera punti</button></div>
+    <div id="punti" class="nota"></div>
+  </details>
+</section>
+<section class="scheda">
+  <h2>Distanza a fascia non tesa</h2>
+  <p class="nota">Serve al controllo della tensione: è la distanza tra sensore e magnete con la fascia tolta e appoggiata.</p>
+  <div class="riga"><label><input id="iD0" type="number" min="3" max="20" step="0.1" style="width:90px"> mm</label><button id="bD0">Misura ora, a fascia tolta (3 s)</button></div>
+</section>
+<section class="scheda" id="sImpArchivio">
+  <h2>Archivio</h2>
+  <p id="nDove" class="nota"></p>
+  <form id="fCambiaPw" class="riga"><input id="iNp" type="password" autocomplete="new-password" placeholder="Nuova password" aria-label="Nuova password"><input id="iNp2" type="password" autocomplete="new-password" placeholder="Ripeti" aria-label="Ripeti la nuova password"><button>Cambia password</button></form>
+  <p class="nota">La password protegge nomi e anagrafica. Se la dimentichi non si può recuperare.</p>
+  <div class="riga"><button id="bCambiaArc">Apri un altro archivio</button></div>
+</section>
+<details class="scheda"><summary><b>Prova della distanza del magnete</b></summary>
+  <p class="nota">Serve solo quando costruisci una fascia. Fissa il magnete con il nastro, indossa la fascia e avvia: 40 s di respiro tranquillo, poi 20 s con due respiri profondi. Ripeti per ogni distanza e sede.</p>
+  <div class="riga"><label>Sede <select id="iSede"><option>torace</option><option>addome</option></select></label>
+    <label>Distanza a fascia non tesa <input id="iProva" type="number" min="3" max="20" step="0.5" value="5" style="width:80px"> mm</label>
+    <button id="bProva" class="pr">Avvia prova (60 s)</button><button id="bCopia">Copia tabella</button><button id="bViaProve">Cancella prove</button></div>
+  <div id="sProva" class="stato" role="status">Nessuna prova in corso</div>
+  <div class="scorri"><table><thead><tr><th>Sede</th><th>Distanza, mm</th><th>Respiro, mV</th><th>Rumore, mV</th><th>Respiro / rumore</th><th>Max dallo zero, mV</th><th>Allungamento, %</th><th>Profondo, mV</th><th>Esito</th></tr></thead><tbody id="tProve"></tbody></table></div>
+  <p id="migliore" class="nota"></p>
+</details>
+</div>
+</main>
+
+<script>
+// Sintassi volutamente vecchia: deve partire anche se il programma qui sotto non parte.
+window.respiroErrore = function (m) {
+  if (window.respiroPronto) return;
+  var a = document.getElementById("avviso"); a.hidden = false;
+  a.textContent = "La pagina non è partita su questo browser. Copia questo testo: [" + m + "] " + navigator.userAgent;
+};
+window.addEventListener("error", function (e) { window.respiroErrore(e.message + ", riga " + e.lineno); });
+window.addEventListener("load", function () { setTimeout(function () { if (!window.respiroPronto && document.getElementById("avviso").hidden) window.respiroErrore("avvio non completato"); }, 1500); });
+</script>
+<script>
+(function () {                               // tutto chiuso qui dentro: i nomi non si scontrano con quelli del browser
+"use strict";
+/* INIZIO NUCLEO */
+// ---------- Calcoli: nessun riferimento alla pagina, cosi' si possono provare da soli ----------
+const FC = 100;                              // misure al secondo
+const SERVIZIO = "7a0b0001-5e1f-4c3a-9d52-3f6c1a7e2b10", DATI = "7a0b0002-5e1f-4c3a-9d52-3f6c1a7e2b10", COMANDI = "7a0b0003-5e1f-4c3a-9d52-3f6c1a7e2b10", STORIA = "7a0b0004-5e1f-4c3a-9d52-3f6c1a7e2b10";
+const ERRORE = -32768, MV_PASSO = 0.125;
+const K_TEORICA = 0.92;                      // mV/G: 1,4 mV/G a 5 V riportati a 3,3 V
+
+// Campo in gauss sull'asse di un magnete N45 Ø 4 x 10 mm, a d millimetri dalla faccia.
+function campo(d) { const R = 2, L = 10, Br = 13300;
+  return Br / 2 * ((d + L) / Math.hypot(d + L, R) - d / Math.hypot(d, R)); }
+const TAB_D = [], TAB_B = [];
+for (let d = 2; d <= 45; d += 0.05) { TAB_D.push(d); TAB_B.push(campo(d)); }
+
+// Da millivolt a espansione (a.u.). Si inverte la legge del magnete per avere la distanza, poi
+// si passa all'allungamento: 1 a.u. = circa 1% di allungamento dell'elastico tra sensore e magnete.
+// Un elastico si allunga in proporzione alla sua lunghezza, quindi lo stesso respiro muove di piu'
+// un magnete lontano: in percentuale il numero resta confrontabile.
+function distanzaMm(mV, cal) {
+  const b = Math.abs(mV - cal.zero) / cal.k;
+  let a = 0, z = TAB_B.length - 1;           // TAB_B e' decrescente
+  let d;
+  if (b >= TAB_B[0]) d = TAB_D[0]; else if (b <= TAB_B[z]) d = TAB_D[z];
+  else { while (z - a > 1) { const m = (a + z) >> 1; if (TAB_B[m] > b) a = m; else z = m; }
+    d = TAB_D[a] + (TAB_D[z] - TAB_D[a]) * (TAB_B[a] - b) / (TAB_B[a] - TAB_B[z]); }
+  return d;
+}
+const espansione = (mV, cal) => 100 * Math.log(distanzaMm(mV, cal) / 5);
+
+// Zero e sensibilita' da distanze misurate col righello: retta mV = zero + k * campo(d).
+function daRighello(punti) {
+  const n = punti.length, x = punti.map(p => campo(p.d)), y = punti.map(p => p.mV);
+  const mx = x.reduce((s, v) => s + v, 0) / n, my = y.reduce((s, v) => s + v, 0) / n;
+  let sxy = 0, sxx = 0; for (let i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; }
+  const k = sxy / sxx; return { zero: my - k * mx, k: Math.abs(k) };
+}
+
+const MIN_RESPIRI = 5;                       // la frequenza si calcola su almeno 5 respiri completi
+const mediana = v => { if (!v.length) return NaN; const s = [...v].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const media = v => v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN;
+
+// Filtro di Savitzky-Golay, finestra 1 s, ordine 2, come in Carmo et al. 2024.
+const M = 50, SG = (() => { const c = []; for (let j = -M; j <= M; j++)
+  c.push(3 * (3 * M * M + 3 * M - 1 - 5 * j * j) / ((2 * M - 1) * (2 * M + 1) * (2 * M + 3))); return c; })();
+
+const SOGLIA_MIN = 0.5, QUOTA = 0.3, RESIDUO = Math.sqrt(SG.reduce((a, c) => a + c * c, 0));
+
+// Riceve una misura alla volta; restituisce i punti di inversione e i respiri completati.
+class Rilevatore {
+  constructor(rifAmp) { this.rif = rifAmp || null; this.respiri = []; this.conta = 0; this.azzera(); }
+  azzera() { this.t = []; this.u = []; this.mv = []; this.dir = 0; this.max = this.min = null; this.valle = this.picco = null; this.tUlt = this.tIni = null; this.recenti = []; this.var = 0; }
+  validi(n) { const v = []; for (let i = this.respiri.length - 1; i >= 0 && v.length < n; i--) if (this.respiri[i].valido) v.unshift(this.respiri[i]); return v; }
+  ampTipica() { const v = this.validi(8); return v.length >= 3 ? mediana(v.map(r => r.amp)) : this.rif; }
+  soglia(t) {                                // quanto deve invertirsi il segnale per contare
+    const a = this.ampTipica(), min = Math.max(SOGLIA_MIN, 6 * Math.sqrt(this.var) * RESIDUO);   // mai sotto il rumore
+    let h = a ? QUOTA * a : 0;
+    if (a && this.recenti.length >= 80) { const v = this.recenti.slice(-80); h = Math.min(h, Math.max(QUOTA * (Math.max(...v) - Math.min(...v)), 0.4 * h)); }   // dopo respiri molto profondi si torna subito ai normali: conta l'escursione degli ultimi 8 s
+    if (!a) { let lo = Infinity, hi = -Infinity; for (const x of this.recenti) { if (x < lo) lo = x; if (x > hi) hi = x; } h = QUOTA * (hi - lo); }   // all'inizio: 30% dell'escursione vista
+    const fermo = this.tUlt == null ? 0 : t - this.tUlt - 10;   // dopo 10 s senza inversioni cerca respiri piu' piccoli
+    if (fermo > 0) h = Math.max(h * Math.exp(-fermo / 10), a ? 0.4 * QUOTA * a : 0);
+    return Math.max(h, min);
+  }
+  aggiungi(t, u, mv) {
+    const out = [], n = this.t.length;
+    if (n) {
+      const dt = t - this.t[n - 1];
+      if (dt <= 0) return out;
+      if (dt > 0.3) { this.azzera(); out.push({ tipo: "interruzione", t }); }
+      else if (dt > 0.015) {                 // qualche misura persa: si unisce con una retta
+        const k = Math.round(dt * FC), t0 = this.t[n - 1], u0 = this.u[n - 1], m0 = this.mv[n - 1];
+        for (let i = 1; i < k; i++) this._uno(t0 + dt * i / k, u0 + (u - u0) * i / k, m0 + (mv - m0) * i / k, out);
+      }
+    }
+    this._uno(t, u, mv, out); return out;
+  }
+  _uno(t, u, mv, out) {
+    this.t.push(t); this.u.push(u); this.mv.push(mv);
+    if (this.t.length > SG.length) { this.t.shift(); this.u.shift(); this.mv.shift(); }
+    if (this.t.length < SG.length) return;
+    let s = 0, m = 0; for (let i = 0; i < SG.length; i++) { s += SG[i] * this.u[i]; m += SG[i] * this.mv[i]; }
+    this.liscio = { t: this.t[M], s }; const scarto = this.u[M] - s; this.var += (scarto * scarto - this.var) * 0.01;
+    if (++this.conta % 10 === 0) { this.recenti.push(s); if (this.recenti.length > 120) this.recenti.shift(); }
+    this._inversioni({ t: this.t[M], s, m }, out);
+  }
+  _inversioni(p, out) {
+    if (!this.max || p.s > this.max.s) this.max = p;
+    if (!this.min || p.s < this.min.s) this.min = p;
+    if (this.tUlt == null) this.tUlt = this.tIni = p.t;
+    const h = this.soglia(p.t);
+    if (this.dir >= 0 && p.s < this.max.s - h) {            // massimo: inizia l'espirazione
+      const vero = this.max.t > this.tIni + 0.2;            // all'avvio il primo estremo puo' essere solo l'inizio dei dati
+      this.dir = -1; this.min = p; this.tUlt = p.t;
+      if (vero) { this.picco = this.max; out.push({ tipo: "massimo", ...this.picco }); }
+    } else if (this.dir <= 0 && p.s > this.min.s + h) {     // minimo: inizia l'inspirazione
+      const v = this.min; this.dir = 1; this.max = p; this.tUlt = p.t;
+      if (v.t <= this.tIni + 0.2) return;
+      out.push({ tipo: "minimo", ...v });
+      if (this.valle && this.picco && this.picco.t > this.valle.t) out.push(this._respiro(this.valle, this.picco, v));
+      this.valle = v;
+    }
+  }
+  _respiro(a, pk, b) {
+    const basso = a.s <= b.s ? a : b, tI = pk.t - a.t, tE = b.t - pk.t, tB = b.t - a.t, amp = pk.s - basso.s;
+    const tip = this.ampTipica();
+    const valido = tB >= 1.2 && tI >= 0.3 && tE >= 0.3 && !(tip && amp > 5 * tip);   // colpi, movimenti
+    const r = { tipo: "respiro", t: b.t, inizio: a.t, picco: pk.t, fine: b.t, tI, tE, tB, fr: 60 / tB, amp, ampmV: Math.abs(pk.m - basso.m), basso: basso.s, alto: pk.s, valido };
+    this.respiri.push(r); return r;
+  }
+  riassunto(t) {
+    const v = this.validi(MIN_RESPIRI); if (!v.length) return null;
+    const tB = media(v.map(r => r.tB)), m = k => v.length >= MIN_RESPIRI ? media(v.map(r => r[k])) : NaN;   // tutte medie degli ultimi 5
+    return { n: this.respiri.filter(r => r.valido).length, k: v.length, fr: 60 / m("tB"), amp: m("amp"), ampmV: m("ampmV"), tI: m("tI"), tE: m("tE"), ultimo: v[v.length - 1],
+      fermo: t - v[v.length - 1].fine > Math.max(2.5 * tB, 10) };
+  }
+}
+
+// Carica residua di una LiPo a una cella dalla tensione, con poco carico. Curva tipica: tra 3,7 e 3,9 V
+// e' quasi piatta, quindi il valore e' indicativo (errore anche di 10-15 punti) e si mostra a passi di 5.
+const CURVA = [[3270, 0], [3610, 5], [3690, 10], [3710, 15], [3730, 20], [3750, 25], [3770, 30], [3790, 35], [3800, 40], [3820, 45], [3840, 50], [3850, 55], [3870, 60], [3910, 65], [3950, 70], [3980, 75], [4020, 80], [4080, 85], [4110, 90], [4150, 95], [4200, 100]];
+function carica(mV) {
+  if (mV <= CURVA[0][0]) return 0; if (mV >= 4200) return 100;
+  const i = CURVA.findIndex(c => c[0] > mV), [a, p] = CURVA[i - 1], [b, q] = CURVA[i];
+  return Math.round((p + (q - p) * (mV - a) / (b - a)) / 5) * 5;
+}
+function leggiPacchetto(dv) {                // Bluetooth: contatore, tempo ms, quante, misure, batteria mV, USB
+  const n = dv.getUint8(6), t = dv.getUint32(2, true), out = [];
+  for (let i = 0; i < n; i++) { const p = dv.getInt16(7 + 2 * i, true); out.push({ ms: t + i * 1000 / FC, mV: p === ERRORE ? null : p * MV_PASSO }); }
+  const f = 7 + 2 * n, batteria = dv.byteLength >= f + 3 ? { mV: dv.getUint16(f, true), usb: dv.getUint8(f + 2) === 1 } : null;   // null: programma vecchio
+  return { contatore: dv.getUint16(0, true), misure: out, batteria };
+}
+function leggiRiga(r) {                      // USB: "mV:1650.25 @123456", ogni 2 s "BAT:3912 USB:1"
+  const b = /^BAT:(\d+) USB:([01])$/.exec(r.trim()); if (b) return { batteria: { mV: +b[1], usb: b[2] === "1" } };
+  let m = /^mV:(-?\d+(?:\.\d+)?)(?: @(\d+))?$/.exec(r.trim());
+  if (m) return { mV: +m[1], ms: m[2] == null ? null : +m[2] };
+  m = /^ERRORE ADS1115 @(\d+)$/.exec(r.trim());
+  return m ? { mV: null, ms: +m[1] } : null;
+}
+function leggiStoria(dv) {                   // pezzi conservati dal XIAO: blocchi da 14 byte, oppure "F" + tempo = finito
+  if (dv.byteLength === 5 && dv.getUint8(0) === 70) return { fine: dv.getUint32(1, true) };
+  const blocchi = []; for (let o = 0; o + 14 <= dv.byteLength; o += 14) { const t = dv.getUint32(o, true), m = [];
+    for (let i = 0; i < 5; i++) { const p = dv.getInt16(o + 4 + 2 * i, true); m.push({ ms: t + i * 1000 / FC, mV: p === ERRORE ? null : p * MV_PASSO }); } blocchi.push(m); }
+  return { blocchi };
+}
+// Avvisi. Apnea: per N secondi l'onda si muove meno del 30% di un respiro tipico, la stessa soglia con cui si riconosce un respiro.
+class Avvisi {
+  constructor(cfg) { this.cfg = cfg; this.azzera(); }
+  azzera() { this.q = []; this.apnea = null; this.corti = this.piccoli = 0; this.ultCorto = this.ultPiccolo = -Infinity; }
+  passo(p, amp) {                            // p: {t, s} onda pulita; amp: ampiezza tipica, null se non ancora nota
+    const c = this.cfg, q = this.q, u = q[q.length - 1]; if (!p || (u && p.t - u.t < 0.095)) return [];
+    if (u && p.t - u.t > 0.5) { this.q = [p]; this.corti = this.piccoli = 0; const era = this.apnea; this.apnea = null; return era ? [{ tipo: "fineApnea", testo: "fine apnea incerta: dati interrotti" }] : []; }
+    q.push(p); while (p.t - q[0].t > c.apneaS + 0.001) q.shift();
+    if (!c.apnea || !amp) { const era = this.apnea; this.apnea = null; return era ? [{ tipo: "fineApnea", testo: "fine apnea incerta: avviso disattivato" }] : []; }
+    let lo = Infinity, hi = -Infinity; for (const x of q) { if (x.s < lo) lo = x.s; if (x.s > hi) hi = x.s; }
+    const fermo = hi - lo < Math.max(QUOTA * amp, SOGLIA_MIN);
+    if (!this.apnea && fermo && p.t - q[0].t > c.apneaS - 0.15) { this.apnea = { da: q[0].t }; this.corti = this.piccoli = 0; return [{ tipo: "apnea", testo: `apnea, oltre ${c.apneaS} s` }]; }
+    if (this.apnea && !fermo) { const d = p.t - this.apnea.da; this.apnea = null; return [{ tipo: "fineApnea", durata: d, testo: `fine apnea, ${d.toFixed(1).replace(".", ",")} s` }]; }
+    return [];
+  }
+  respiro(r, rif) {                          // dopo un avviso, almeno 30 s prima di ripeterlo
+    if (!r.valido) return []; const c = this.cfg, out = [];
+    this.corti = c.corto && r.tB < c.cortoS ? this.corti + 1 : 0; this.piccoli = c.piccolo && rif && r.amp < rif * c.piccoloP / 100 ? this.piccoli + 1 : 0;
+    if (this.corti >= 3 && r.fine - this.ultCorto >= 30) { this.ultCorto = r.fine; out.push({ tipo: "corto", testo: "respiri corti" }); }
+    if (this.piccoli >= 3 && r.fine - this.ultPiccolo >= 30) { this.ultPiccolo = r.fine; out.push({ tipo: "piccolo", testo: "respiri superficiali" }); }
+    return out;
+  }
+}
+class Orologio {                             // tempo del XIAO in secondi, anche se il XIAO si riavvia
+  constructor() { this.off = 0; this.ult = null; this.muro = 0; }
+  secondi(ms, muro) {
+    if (ms == null) ms = this.ms == null ? 0 : this.ms + 1000 / FC;
+    let t = ms / 1000 + this.off;
+    if (this.ult != null && (t < this.ult - 0.5 || t > this.ult + (muro - this.muro) + 30)) {
+      this.off += this.ult + Math.max(0.5, muro - this.muro) - t; t = ms / 1000 + this.off; }
+    this.ms = ms; this.ult = t; this.muro = muro; return t;
+  }
+}
+// Prova della distanza: quanto e' grande il respiro rispetto al rumore, e quanto margine resta al sensore.
+function giudica(c, zero, respiri, t0) {      // c: {t, mv}; quieti fino a t0+40, profondi dopo
+  const q = respiri.filter(r => r.valido && r.inizio >= t0 && r.fine <= t0 + 43); if (q.length < 3) return null;
+  let s2 = 0, n = 0; for (let i = 2; i < c.mv.length; i++) if (c.t[i] - c.t[i - 2] < 0.03) { s2 += (c.mv[i] - 2 * c.mv[i - 1] + c.mv[i - 2]) ** 2; n++; }   // differenze seconde: il respiro, lento, si annulla
+  const rumore = Math.max(Math.sqrt(s2 / n / 6), MV_PASSO / Math.sqrt(12)), qt = (v, p) => { const o = [...v].sort((a, b) => a - b); return o[Math.min(o.length - 1, p * o.length | 0)]; };
+  const mV = mediana(q.map(r => r.ampmV)), max = qt(c.mv.map(x => Math.abs(x - zero)), 0.99), fondo = c.mv.filter((_, i) => c.t[i] > t0 + 40);
+  const estremi = [qt(c.mv, 0.005), qt(c.mv, 0.995)], esito = max > 700 || estremi[0] < 700 || estremi[1] > 2600 ? "troppo vicino" : mV < 10 || mV / rumore < 20 ? "segnale debole" : "buona";
+  return { mV, rumore, rapporto: mV / rumore, max, allungamento: mediana(q.map(r => r.amp)), profondo: qt(fondo, 0.995) - qt(fondo, 0.005), esito };
+}
+function migliore(prove) {                    // la distanza buona in tutte le sedi, con il caso peggiore piu' alto
+  const sedi = new Set(prove.map(p => p.sede)), per = {}; for (const p of prove) (per[p.d] = per[p.d] || []).push(p);
+  return Object.entries(per).filter(([, v]) => new Set(v.map(p => p.sede)).size === sedi.size && v.every(p => p.esito === "buona"))
+    .map(([d, v]) => ({ d: +d, peggiore: Math.min(...v.map(p => p.rapporto)), sedi: [...sedi] })).sort((a, b) => b.peggiore - a.peggiore)[0] || null;
+}
+// ---------- Protocolli ----------
+const ASSESTA = 60, SCARTO = 20, BASELINE = 180, PULITO = 120, LIBERO = 120, SOSTA = 120, FR_MIN = 4.5;
+// Valori tipici dei respiri validi compresi tra due istanti. Ampiezza: mediana, cosi' un sospiro non la sposta.
+function statistica(resp, da, a) {
+  const v = resp.filter(r => r.valido && r.inizio >= da - 0.01 && r.fine <= a + 0.01), n = v.length; if (!n) return { n: 0, pulito: 0 };
+  const m = k => media(v.map(r => r[k])), ds = k => n > 1 ? Math.sqrt(v.reduce((s, r) => s + (r[k] - m(k)) ** 2, 0) / (n - 1)) : 0, tB = m("tB"), amp = mediana(v.map(r => r.amp));
+  return { n, pulito: tB * n, fr: 60 / tB, amp, min: v.map(r => r.amp).sort((a, b) => a - b)[Math.floor(0.1 * (n - 1))], tI: m("tI"), tE: m("tE"), cvDurata: 100 * ds("tB") / tB, cvAmpiezza: 100 * ds("amp") / m("amp"), sospiri: v.filter(r => r.amp >= 2 * amp).length };
+}
+// Tiene il tempo delle fasi con l'orologio del XIAO: cosi' anche i dati recuperati dopo un distacco finiscono nella fase giusta.
+// Contiene solo dati semplici, per poterlo salvare e riprendere.
+class Protocollo {
+  constructor(cfg) { this.cfg = cfg; this.fase = null; this.t0 = this.tFase = null; this.resp = []; this.rif = cfg.rif || null; this.base = null; this.st = 0; this.tStadio = null; this.zona = []; this.ult = []; this.tappe = []; this.esiti = {}; this.finito = false; this.saltato = false; this.liberoSaltato = false; }
+  _entra(fase, t) { this.fase = fase; this.tFase = t; const n = NOMI_FASE[fase]; return [{ fase, testo: "fase: " + n[0].toLowerCase(), titolo: n[0], sotto: n[1] }]; }
+  _fissa(s) { if (s.n >= 4) { this.rif = { amp: s.amp, fr: s.fr, tI: s.tI, tE: s.tE, n: s.n, min: s.min }; this.esiti.riferimento = s; } }   // pochi respiri: resta il riferimento di prima, se c'era
+  _inizia(t) { const tipo = this.cfg.tipo; if (!this.rif && tipo === "minmax" && this.cfg.vivo) this.rif = this.cfg.vivo;
+    if (tipo === "biofeedback" && this.cfg.libero === false) { this.liberoSaltato = true; const v = this._subito(t); if (v) return v; const e = this._entra("prima", t); e[0].sotto = "Qualche respiro per il riferimento, poi il training"; return e; }
+    return this._entra(tipo === "baseline" ? "baseline" : tipo === "biofeedback" ? "prima" : tipo === "minmax" ? "profondi" : "libera", t); }
+  _allena(b, amp, t) { this.base = { fr: b.fr, rap: b.tE / b.tI, amp }; const e = this._entra("training", t); this._stadio(1, t); e[0].testo = "fase: training, scaglione 1"; return e; }
+  // Senza i 2 minuti liberi il riferimento viene, in ordine: dai respiri di questa seduta se sono almeno 8, dal riferimento
+  // di oggi, dall'ultimo minuto prima di Start, da almeno 4 respiri di questa seduta. Altrimenti null: si aspetta.
+  _subito(t) {
+    const s = statistica(this.resp, t - this.t0 >= 2 * SCARTO ? this.t0 + SCARTO : this.t0, t); if (s.n >= 8 || s.n >= 4 && !this.rif && !this.cfg.vivo) this._fissa(s); else if (!this.rif) this.rif = this.cfg.vivo || null;
+    return this.rif ? this._allena(this.cfg.fonte === "baseline" && this.cfg.baseline || this.rif, this.rif.amp, t) : null;
+  }
+  passo(t) {
+    if (this.finito) return []; if (!this.fase) { this.t0 = t; if (this.cfg.assesta !== false) return this._entra("assestamento", t); this.saltato = true; if (this.cfg.tipo !== "minmax" || this.rif || this.cfg.vivo) return this._inizia(t); return this._entra("assestamento", t); }
+    const dt = t - this.tFase, tipo = this.cfg.tipo;
+    if (this.fase === "assestamento") {
+      if (this.saltato) { let s = statistica(this.resp, this.t0 + SCARTO, t); if (tipo === "minmax" && !this.rif && !this.cfg.vivo && s.n < 4) { s = statistica(this.resp, this.t0, t); if (s.n < 4 && dt < 2 * ASSESTA) return []; }   // questo test confronta con il respiro tranquillo: ne servono almeno 4
+        if (tipo === "monitor" || tipo === "minmax") this._fissa(s); return this._inizia(t); }
+      if (dt < ASSESTA) return [];
+      if (tipo === "baseline" || tipo === "biofeedback") return this._inizia(t);
+      const s = statistica(this.resp, this.t0 + SCARTO, t); if (s.n < 8 && dt < 2 * ASSESTA) return [];   // pochi respiri: aspetta un po'
+      this._fissa(s); return this._inizia(t);
+    }
+    if (this.fase === "baseline" && dt >= BASELINE) {
+      const s = statistica(this.resp, this.tFase, t); if (s.pulito < PULITO && dt < 2 * BASELINE) return [];
+      this._fissa(s); if (s.n >= 4) this.esiti.baseline = { ...s, durata: dt, affidabile: s.pulito >= PULITO }; this.finito = true;
+    }
+    if (this.fase === "profondi") {          // qui valgono anche i respiri enormi, che altrove si scartano come movimenti
+      const min = this.rif ? 1.3 * this.rif.amp : 0, v = this.resp.filter(r => r.inizio >= this.tFase - 1 && r.tB >= 1.2 && r.amp >= min);
+      if (v.length >= 3 || dt >= 90) { this.finito = true; const q = this.resp.filter(r => r.valido && r.inizio >= this.t0 + SCARTO && r.fine <= this.tFase).map(r => r.amp).sort((a, b) => a - b), mio = q.length >= 4;
+        if (v.length && (mio || this.rif)) this.esiti.minmax = { n: v.length, min: mio ? q[Math.floor(0.1 * (q.length - 1))] : this.rif.min, tipica: mio ? mediana(q) : this.rif.amp, max: Math.max(...v.map(r => r.amp)), basso: Math.min(...v.map(r => r.basso)), alto: Math.max(...v.map(r => r.alto)) }; }
+    }
+    if (this.fase === "prima" && this.liberoSaltato) return this._subito(t) || [];
+    if (this.fase === "prima" && dt >= LIBERO) {
+      const s = statistica(this.resp, this.tFase, t); if (s.n < 8 && (dt < 300 || s.n < 4)) return [];
+      this._fissa(s); this.esiti.prima = s; return this._allena(this.cfg.fonte === "baseline" && this.cfg.baseline || s, s.amp, t);
+    }
+    if (this.fase === "training" && t >= this.t0 + this.cfg.durata * 60 - LIBERO) { this._chiudi(t); return this._entra("dopo", t); }
+    if (this.fase === "dopo" && dt >= LIBERO) { this.esiti.dopo = statistica(this.resp, this.tFase, t); this.finito = true; }
+    return [];
+  }
+  _chiudi(t) { const x = this.tappe[this.tappe.length - 1]; if (x && x.a == null) x.a = t; }
+  _stadio(n, t) { this._chiudi(t); this.st = n; this.tStadio = t; this.zona = []; this.ult = []; this.tappe.push({ st: n, da: t, a: null, n: 0, ok: 0, ...this.bersaglio(n) }); }
+  sposta(d, t) { const n = Math.min(3, Math.max(1, this.st + d)); if (this.fase !== "training" || n === this.st) return []; this._stadio(n, t); return [{ testo: `fase: training, scaglione ${n} (a mano)`, titolo: `Scaglione ${n} di 3`, sotto: "" }]; }
+  salta() { if (this.fase === "assestamento") this.saltato = true; else if (this.fase === "prima") this.liberoSaltato = true; }
+  bersaglio(st = this.st) {                  // si va dal 100% all'obiettivo in tre passi uguali
+    const c = this.cfg, b = this.base, q = st / 3, fr = Math.max(b.fr * (1 + (c.fr / 100 - 1) * q), Math.min(b.fr, FR_MIN)), rap = c.rapporto ? b.rap + (c.rapporto - b.rap) * q : b.rap, tB = 60 / fr;
+    return { fr, amp: b.amp * (1 + (c.amp / 100 - 1) * q), rap, tB, tI: tB / (1 + rap), tE: tB - tB / (1 + rap), pFr: 100 * fr / b.fr, pAmp: 100 + (c.amp - 100) * q };
+  }
+  inZona(r) { const b = this.bersaglio(), c = this.cfg, k = c.tolleranza / 100, v = (x, y) => Math.abs(x / y - 1) <= k;
+    return (c.fr === 100 || v(r.tB, b.tB)) && (c.amp === 100 || v(r.amp, b.amp)) && (!c.rapporto || v(r.tI / r.tB, b.tI / b.tB)); }
+  // Gli scaglioni distano meno della tolleranza: senza questo controllo salirebbe anche chi non cambia respiro.
+  mosso() { const b = this.bersaglio(), a = this.bersaglio(this.st - 1), c = this.cfg, m = k => media(this.ult.map(x => x[k])), oltre = (x, da, al, q = 0.5) => Math.abs(al - da) < 1e-6 || (x - da) / (al - da) >= q;
+    return (c.fr === 100 || oltre(m("tB"), a.tB, b.tB)) && (c.amp === 100 || oltre(m("amp"), a.amp, b.amp)) && (!c.rapporto || oltre(m("quota"), a.tI / a.tB, b.tI / b.tB, 0.25)); }
+  respiro(r, t) {                            // un respiro finito; puo' far salire di scaglione
+    this.resp.push(r); if (this.fase !== "training" || !r.valido || r.inizio < this.tStadio) return [];
+    const ok = this.inZona(r), x = this.tappe[this.tappe.length - 1]; x.n++; if (ok) x.ok++; this.zona.push(ok); this.ult.push({ tB: r.tB, amp: r.amp, quota: r.tI / r.tB }); if (this.zona.length > 10) { this.zona.shift(); this.ult.shift(); }
+    if (this.st < 3 && t - this.tStadio >= SOSTA && this.zona.length >= 10 && this.zona.filter(Boolean).length >= 8 && this.mosso()) { this._stadio(this.st + 1, t); return [{ testo: `fase: training, scaglione ${this.st}`, titolo: `Scaglione ${this.st} di 3`, sotto: "Obiettivo raggiunto, si prosegue" }]; }
+    return [];
+  }
+  indice(r) { const b = this.base; return b && this.fase === "training" ? 100 * r.fr / b.fr * r.amp / b.amp : NaN; }
+  restano(t) {                               // [secondi mancanti, durata] della fase; null se non ha fine
+    const dt = t - this.tFase, f = { assestamento: ASSESTA, baseline: BASELINE, prima: LIBERO, dopo: LIBERO }[this.fase];
+    if (this.fase === "training") { const fine = this.t0 + this.cfg.durata * 60 - LIBERO; return [fine - t, fine - this.tFase]; }
+    return f ? [f - dt, f] : null;
+  }
+  riepilogo(t) {
+    const e = this.esiti, s = this.fase && this.cfg.tipo !== "minmax" ? statistica(this.resp, this.fase === "assestamento" ? this.t0 : this.cfg.tipo === "monitor" ? this.tFase : this.t0, t) : statistica(this.resp, this.t0, t);
+    if (this.fase === "training") this._chiudi(t);
+    const out = { completo: this.finito || this.cfg.tipo === "monitor", medie: s, ...e };
+    if (this.cfg.tipo === "biofeedback") out.biofeedback = { obiettivi: { ...this.cfg, baseline: undefined }, partenza: this.base, liberoSaltato: this.liberoSaltato, raggiunto: this.tappe.length ? Math.max(...this.tappe.map(x => x.st)) : 0,
+      scaglioni: this.tappe.map(x => ({ scaglione: x.st, durata: (x.a == null ? t : x.a) - x.da, respiri: x.n, inZona: x.ok, fr: x.fr, pAmp: x.pAmp, rap: x.rap })) };
+    return out;
+  }
+}
+const NOMI_FASE = { assestamento: ["Assestamento", "Un minuto per mettersi comodi"], libera: ["Registrazione", ""], baseline: ["Baseline", "Tre minuti di respiro spontaneo"], profondi: ["Respiri profondi", "Tre respiri lenti, il più ampi possibile"],
+  prima: ["Respiro libero iniziale", "Due minuti, senza mani né guida"], training: ["Training", "Segui l'onda azzurra"], dopo: ["Respiro libero finale", "Due minuti, senza mani né guida"] };
+// Onda da seguire: una fila di respiri ideali che prosegue oltre "ora". Cambiando obiettivo si rifanno solo quelli non ancora iniziati.
+class Guida {
+  constructor() { this.libera(); }
+  libera() { this.cicli = []; this.pross = null; this.k = ""; }
+  aggancia(t) { this.cicli = this.cicli.filter(c => c.t + c.tI + c.tE <= t); this.pross = t; }
+  aggiorna(ora, futuro, b) {
+    if (this.pross == null) return; const k = [b.tI, b.tE, b.amp].join();
+    if (k !== this.k) { this.k = k; this.cicli = this.cicli.filter(c => c.t <= ora); const u = this.cicli[this.cicli.length - 1]; if (u) this.pross = u.t + u.tI + u.tE; }
+    if (ora - this.pross > 300) this.pross = ora;
+    while (this.pross < ora + futuro) { this.cicli.push({ t: this.pross, tI: b.tI, tE: b.tE, amp: b.amp }); this.pross += b.tI + b.tE; }
+    while (this.cicli.length && this.cicli[0].t < ora - 90) this.cicli.shift();
+  }
+  valore(t) { for (let i = this.cicli.length - 1; i >= 0; i--) { const c = this.cicli[i], x = t - c.t; if (x < 0) continue; if (x > c.tI + c.tE) return null;
+      return c.amp * (x < c.tI ? 1 - Math.cos(Math.PI * x / c.tI) : 1 + Math.cos(Math.PI * (x - c.tI) / c.tE)) / 2; } return null; }
+}
+const num = (x, c) => x == null || !isFinite(x) ? "" : x.toFixed(c);
+// ---------- Misure di un segmento di una seduta salvata ----------
+function analizzaTraccia(t, u) {              // si riconta tutto dal tracciato, con lo stesso metodo usato dal vivo
+  const ril = new Rilevatore(null), resp = [], onda = [];
+  for (let i = 0; i < t.length; i++) { for (const e of ril.aggiungi(t[i], u[i], u[i])) if (e.tipo === "respiro") resp.push(e); const p = ril.liscio; if (p && (!onda.length || p.t - onda[onda.length - 1].t >= 0.095)) onda.push(p); }
+  return { resp, onda, tot: t.length ? t[t.length - 1] : 0 };
+}
+function tipicaVicino(resp, t, tranne) {      // mediana di 10 respiri prima e 10 dopo: segue i cambi lenti di ampiezza
+  let i = resp.findIndex(r => r.inizio >= t); if (i < 0) i = resp.length; const v = []; for (let k = i - 1, n = 0; k >= 0 && n < 10; k--) if (resp[k].valido && resp[k] !== tranne) { v.push(resp[k].amp); n++; } for (let k = i, n = 0; k < resp.length && n < 10; k++) if (resp[k].valido && resp[k] !== tranne) { v.push(resp[k].amp); n++; }
+  return v.length >= 3 ? mediana(v) : null;
+}
+function trovaSospiri(an, volte) { return an.resp.filter(r => r.valido).map(r => ({ ...r, tipica: tipicaVicino(an.resp, r.inizio, r) })).filter(r => r.tipica && r.amp >= volte * r.tipica); }
+function trovaApnee(an, minimo) {             // tratti in cui l'addome si muove meno del 30% del respiro tipico, come nell'avviso dal vivo
+  const q = an.onda, out = []; let i = 0;
+  while (i < q.length) {
+    const a = tipicaVicino(an.resp, q[i].t); if (!a) break; const h = Math.max(QUOTA * a, SOGLIA_MIN); let lo = q[i].s, hi = lo, j = i + 1;
+    for (; j < q.length && q[j].t - q[j - 1].t <= 0.5; j++) { const s = q[j].s; if (s < lo) lo = s; if (s > hi) hi = s; if (hi - lo >= h) break; }
+    if (q[j - 1].t - q[i].t >= minimo) { out.push({ da: q[i].t, a: q[j - 1].t }); i = j; } else i++;
+  }
+  return out;
+}
+function misure(resp) {                       // medie e deviazioni standard dei respiri validi
+  const v = resp.filter(r => r.valido), n = v.length; if (!n) return { n: 0 };
+  const m = f => media(v.map(f)), ds = f => { const x = m(f); return n > 1 ? Math.sqrt(v.reduce((s, r) => s + (f(r) - x) ** 2, 0) / (n - 1)) : NaN; }, tI = m(r => r.tI), tE = m(r => r.tE);
+  return { n, fr: 60 / m(r => r.tB), amp: m(r => r.amp), tI, tE, rap: tE / tI, ds: { fr: ds(r => r.fr), amp: ds(r => r.amp), tI: ds(r => r.tI), tE: ds(r => r.tE), rap: ds(r => r.tE / r.tI) } };
+}
+function segmento(an, da, a, apnee, sospiri) {
+  const den = r => r.inizio >= da - 0.01 && r.fine <= a + 0.01, dentro = an.resp.filter(den), so = sospiri.filter(den), d = a - da, minimo = apnee.minimo;
+  const ap = apnee.map(x => ({ da: Math.max(x.da, da), a: Math.min(x.a, a) })).filter(x => x.a - x.da >= minimo - 0.01), durate = ap.map(x => x.a - x.da), totale = durate.reduce((s, x) => s + x, 0);
+  const minuti = []; for (let k = 0; da + 60 * k < a - 0.5; k++) { const x = da + 60 * k, y = Math.min(a, x + 60), qui = t => t >= x - (k ? 0 : 0.01) && t < y; minuti.push({ da: x, a: y, ...misure(dentro.filter(r => qui(r.inizio))), sospiri: so.filter(r => qui(r.inizio)).length, apnee: ap.filter(r => qui(r.da)).length }); }
+  return { durata: d, tutto: misure(dentro), esclusi: dentro.filter(r => !r.valido).length, ultimo: d > 60.5 ? misure(an.resp.filter(r => r.inizio >= a - 60.01 && r.fine <= a + 0.01)) : null, minuti,
+    sospiri: { quali: so, n: so.length, ...(so.length ? { amp: media(so.map(r => r.amp)), volte: media(so.map(r => r.amp / r.tipica)), tB: media(so.map(r => r.tB)), tI: media(so.map(r => r.tI)), tE: media(so.map(r => r.tE)) } : {}) },
+    apnee: { quali: ap, n: ap.length, ...(ap.length ? { media: totale / ap.length, max: Math.max(...durate), totale, quota: 100 * totale / d } : {}) } };
+}
+function csvGrezzo(meta, c, eventi) {
+  const ev = [...eventi].sort((a, b) => a.t - b.t); let j = 0;
+  const r = ["# Monitor respiro, tracciato grezzo, formato 2", ...Object.entries(meta).map(([k, v]) => `# ${k}: ${v}`), "t_s,mV,espansione_au,evento"];
+  const testo = s => /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  for (let i = 0; i < c.t.length; i++) { const e = []; while (j < ev.length && ev[j].t <= c.t[i]) e.push(ev[j++].testo);
+    r.push(`${num(c.t[i], 3)},${num(c.mv[i], 3)},${num(c.u[i], 4)},${testo(e.join(" | "))}`); }
+  while (j < ev.length) { r.push(`${num(ev[j].t, 3)},,,${testo(ev[j].testo)}`); j++; }
+  return r.join("\r\n") + "\r\n";
+}
+function csvRespiri(resp) {                  // punto e virgola e virgola decimale: Excel italiano lo apre con un doppio clic
+  const v = (x, c) => num(x, c).replace(".", ",");
+  return "\ufeff" + ["n;inizio_s;picco_s;fine_s;atti_min;ampiezza_au;ampiezza_mV;insp_s;esp_s;ciclo_s;valido",
+    ...resp.map((r, i) => [i + 1, v(r.inizio, 2), v(r.picco, 2), v(r.fine, 2), v(r.fr, 2), v(r.amp, 3), v(r.ampmV, 2), v(r.tI, 2), v(r.tE, 2), v(r.tB, 2), r.valido ? 1 : 0].join(";"))].join("\r\n") + "\r\n";
+}
+function leggiCsv(testo) {                   // rilegge un tracciato salvato: tempi, espansione, eventi
+  const t = [], u = [], eventi = []; let i = 0, dati = false;
+  while (i < testo.length) { let f = testo.indexOf("\n", i); if (f < 0) f = testo.length; const r = testo.slice(i, f).trim(); i = f + 1;
+    if (!r || r[0] === "#") continue; if (!dati) { dati = true; continue; }
+    const a = r.indexOf(","), b = r.indexOf(",", a + 1), c = r.indexOf(",", b + 1), x = +r.slice(0, a), v = r.slice(b + 1, c), e = r.slice(c + 1).replace(/^"|"$/g, "").replace(/""/g, '"');
+    if (v !== "") { t.push(x); u.push(+v); } if (e) eventi.push({ t: x, testo: e }); }
+  return { t, u, eventi };
+}
+function eta(nascita, oggi = new Date()) { const d = /^(\d{4})-(\d\d)-(\d\d)$/.exec(nascita || ""); if (!d) return null; const [, a, m, g] = d.map(Number); return oggi.getFullYear() - a - (oggi.getMonth() + 1 < m || (oggi.getMonth() + 1 === m && oggi.getDate() < g) ? 1 : 0); }
+/* FINE NUCLEO */
+
+
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+const NO_BT_IOS = "Su iPhone e iPad né Safari, né Chrome, né Edge possono usare il Bluetooth dalle pagine web. Serve l'app gratuita Bluefy, e la pagina va aperta da un indirizzo https.";
+const $ = id => document.getElementById(id), it = (x, c) => x != null && isFinite(x) ? x.toFixed(c).replace(".", ",") : "–";
+const data = iso => new Date(iso).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }), dueCifre = n => String(n).padStart(2, "0");
+const minuti = s => { s = Math.max(0, Math.round(s)); return `${s / 60 | 0}:${dueCifre(s % 60)}`; }, rapporto = (i, e) => i && e ? `1 : ${it(e / i, 1)}` : "–";
+const ricorda = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } }, ricordo = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+function el(tag, testo, figli) { const e = document.createElement(tag); if (testo != null) e.textContent = testo; if (figli) e.append(...figli); return e; }
+function tabella(teste, righe, sinistra) { const t = el("table"); if (sinistra) t.className = "sx"; t.append(el("thead", null, [el("tr", null, teste.map(x => el("th", x)))]), el("tbody", null, righe.map(r => el("tr", null, r.map(x => x instanceof Node ? el("td", null, [x]) : el("td", x)))))); return t; }
+
+// ---------- Archivio: una cartella vera (Chrome ed Edge su computer) oppure la memoria del browser ----------
+// base/anagrafica.json                    nomi e dati personali, cifrati se c'e' una password
+// base/clienti/C001/scheda.json           contatore delle sedute e preferenze, senza nome
+// base/clienti/C001/sedute/001_2026-12-29 tracciato, respiri e seduta.json
+const kv = new Promise((ok, no) => { const r = indexedDB.open("respiro-archivio", 1); r.onupgradeneeded = () => { r.result.createObjectStore("kv"); r.result.createObjectStore("file"); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+kv.catch(() => { });
+async function txA(store, modo, f) { const d = await kv; return new Promise((ok, no) => { const t = d.transaction(store, modo), r = f(t.objectStore(store)); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => no(t.error); }); }
+class DiscoInterno {
+  constructor() { this.dove = "memoria di questo browser"; this.interno = true; }
+  leggi(p) { return txA("file", "readonly", s => s.get(p)).then(x => x ?? null); }
+  scrivi(p, testo) { return txA("file", "readwrite", s => s.put(testo, p)); }
+  async elenca(p) { const k = await txA("file", "readonly", s => s.getAllKeys(IDBKeyRange.bound(p + "/", p + "/\uffff"))); return [...new Set(k.map(x => x.slice(p.length + 1).split("/")[0]))]; }
+  elimina(p) { return txA("file", "readwrite", s => { s.delete(p); s.delete(IDBKeyRange.bound(p + "/", p + "/\uffff")); }); }
+}
+const manca = e => e && (e.name === "NotFoundError" || e.name === "TypeMismatchError");
+class DiscoCartella {
+  constructor(h) { this.h = h; this.dove = `cartella «${h.name}»`; }
+  async _dir(parti, crea) { let d = this.h; for (const x of parti) d = await d.getDirectoryHandle(x, { create: !!crea }); return d; }
+  async leggi(p) { const x = p.split("/"), n = x.pop(); try { return await (await (await (await this._dir(x)).getFileHandle(n)).getFile()).text(); } catch (e) { if (manca(e)) return null; throw e; } }
+  async scrivi(p, testo) { const x = p.split("/"), n = x.pop(), w = await (await (await this._dir(x, true)).getFileHandle(n, { create: true })).createWritable(); try { await w.write(testo); } catch (e) { await w.abort().catch(() => { }); throw e; } await w.close(); }   // il file vero cambia solo alla chiusura
+  async elenca(p) { const out = []; try { for await (const n of (await this._dir(p ? p.split("/") : [])).keys()) out.push(n); } catch (e) { if (!manca(e)) throw e; } return out; }
+  async elimina(p) { const x = p.split("/"), n = x.pop(); try { await (await this._dir(x)).removeEntry(n, { recursive: true }); } catch (e) { if (!manca(e)) throw e; } }
+}
+const b64 = b => { let s = ""; for (const x of new Uint8Array(b)) s += String.fromCharCode(x); return btoa(s); }, daB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const GIRI = 600000;
+async function chiaveDa(pw, sale) { const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw.normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
+  return { sale, k: await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: sale, iterations: GIRI }, k, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]) }; }
+async function imballa(reg, ch) { if (!ch) return JSON.stringify({ formato: 1, protetto: false, dati: reg }, null, 1);
+  const iv = crypto.getRandomValues(new Uint8Array(12)); return JSON.stringify({ formato: 1, protetto: true, sale: b64(ch.sale), giri: GIRI, iv: b64(iv), dati: b64(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, ch.k, new TextEncoder().encode(JSON.stringify(reg)))) }); }
+async function sballa(j, ch) { return j.protetto ? JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: daB64(j.iv) }, ch.k, daB64(j.dati)))) : j.dati; }
+
+let arc = null, inApertura = null, cliente = null;      // arc: { disco, chiave, reg }
+const CARTELLE = typeof window.showDirectoryPicker === "function";
+function mostraArchivio(quale, testo) { $("sArchivio").hidden = !quale; for (const x of ["aScegli", "aRiapri", "aPassword"]) $(x).hidden = x !== quale; $("sClienti").hidden = !arc; if (testo) $("aPwTesto").textContent = testo; }
+async function scegliCartella() {
+  let h; try { h = await showDirectoryPicker({ id: "respiro", mode: "readwrite" }); } catch (e) { return e.name === "AbortError" ? null : avvisa(`Non riesco a usare questa cartella (${e.message}). Creane una nuova, per esempio dentro Documenti.`); }
+  try {                                      // se la cartella contiene gia' altro, l'archivio sta in una sottocartella sua
+    let d = new DiscoCartella(h); const nomi = await d.elenca("");
+    if (!nomi.includes("anagrafica.json") && nomi.some(n => !n.startsWith(".") && n !== "desktop.ini")) { h = await h.getDirectoryHandle("Monitor respiro", { create: true }); d = new DiscoCartella(h); }
+    await txA("kv", "readwrite", s => s.put(h, "cartella")); await preparaApertura(d);
+  } catch (e) { avvisa("Non riesco a scrivere in questa cartella: " + e.message); }
+}
+async function riapri() { const h = await txA("kv", "readonly", s => s.get("cartella")); try { if (await h.requestPermission({ mode: "readwrite" }) !== "granted") return avvisa("Senza il permesso non posso leggere né salvare i clienti."); await preparaApertura(new DiscoCartella(h)); } catch (e) { avvisa("Non trovo più la cartella dell'archivio: scegline un'altra o ricollega il disco. (" + e.message + ")"); mostraArchivio("aScegli"); } }
+async function usaInterno() { try { await txA("kv", "readwrite", s => s.put("interno", "cartella")); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { }); await preparaApertura(new DiscoInterno()); } catch (e) { avvisa("Questo browser non permette di conservare dati: usa Monitor senza cliente e salva ogni registrazione. (" + (e && e.message) + ")"); } }
+async function preparaApertura(disco) {
+  avvisa(""); arc = null; const testo = await disco.leggi("anagrafica.json"); let j = null;
+  if (testo != null) { try { j = JSON.parse(testo); } catch { return avvisa("Il file anagrafica.json è danneggiato. Nella stessa cartella c'è la copia precedente, anagrafica.copia.json: non cancellarla."); } }
+  inApertura = { disco, j }; if (j && !j.protetto) return entra(null, j.dati);
+  $("iPw").value = $("iPw2").value = ""; $("iPw2").hidden = !!j; $("bPw").textContent = j ? "Apri" : "Crea l'archivio";
+  mostraArchivio("aPassword", j ? `Archivio in ${disco.dove}. Scrivi la password.` : `Nuovo archivio in ${disco.dove}. La password cifra nomi e anagrafica. Se la dimentichi non si può recuperare. Se la lasci vuota, chi ${disco.interno ? "usa questo browser" : "apre la cartella"} può leggere i nomi.`);
+}
+$("aPassword").onsubmit = async e => { e.preventDefault(); const { disco, j } = inApertura, pw = $("iPw").value; if ($("bPw").disabled) return; $("bPw").disabled = true;
+  try {
+    if (j) { let ch, reg; try { ch = await chiaveDa(pw, daB64(j.sale)); reg = await sballa(j, ch); } catch { return avvisa("Password non corretta."); } await entra(ch, reg); }
+    else { if (pw !== $("iPw2").value) return avvisa("Le due password sono diverse."); const ch = pw ? await chiaveDa(pw, crypto.getRandomValues(new Uint8Array(16))) : null, reg = { ultimoCodice: 0, clienti: {} }; await disco.scrivi("anagrafica.json", await imballa(reg, ch)); await entra(ch, reg); }
+  } catch (x) { avvisa("Archivio non aperto: " + x.message); } finally { $("bPw").disabled = false; $("iPw").value = $("iPw2").value = ""; } };
+async function entra(chiave, reg) {
+  arc = { disco: inApertura.disco, chiave, reg }; inApertura = null; avvisa(""); mostraArchivio(null); await uniscifasce(); mostraClienti();
+  if (ultima && !ultima.archiviata && ultima.meta.codice in reg.clienti) await archiviaUltima();
+}
+let codaReg = Promise.resolve();
+function cambiaRegistro(f) {                  // rilegge, modifica, riscrive: mai due scritture insieme, e resta sempre la copia precedente
+  const a = arc, fatto = codaReg.then(async () => { const vecchio = await a.disco.leggi("anagrafica.json"), r = vecchio == null ? a.reg : await sballa(JSON.parse(vecchio), a.chiave), x = f(r);
+    if (vecchio != null) await a.disco.scrivi("anagrafica.copia.json", vecchio); await a.disco.scrivi("anagrafica.json", await imballa(r, a.chiave)); a.reg = r; return x; });
+  codaReg = fatto.catch(() => { }); return fatto;
+}
+$("fCambiaPw").onsubmit = async e => { e.preventDefault(); if (!arc) return; const pw = $("iNp").value; if (pw !== $("iNp2").value) return avvisa("Le due password sono diverse.");
+  if (!pw && !confirm("Tolgo la password? Chi apre l'archivio potrà leggere i nomi.")) return;
+  const vecchia = arc.chiave; try { const nuova = pw ? await chiaveDa(pw, crypto.getRandomValues(new Uint8Array(16))) : null; await codaReg; const r = await sballa(JSON.parse(await arc.disco.leggi("anagrafica.json")), vecchia), t = await imballa(r, nuova);
+    await arc.disco.scrivi("anagrafica.json", t); arc.chiave = nuova; await arc.disco.scrivi("anagrafica.copia.json", t); $("iNp").value = $("iNp2").value = ""; avvisa(pw ? "Password cambiata." : "Password tolta."); } catch (x) { avvisa("Password non cambiata: " + x.message); } };
+$("bCartella").onclick = $("bAltra").onclick = scegliCartella; $("bInterno").onclick = usaInterno; $("bRiapri").onclick = riapri;
+$("bCambiaArc").onclick = () => { if (reg) return avvisa("Ferma prima la registrazione."); arc = null; cliente = null; vai("home"); if (CARTELLE) mostraArchivio("aScegli"); else usaInterno(); };
+
+const nomeDi = c => [c.nome, c.cognome].filter(Boolean).join(" ") || c.codice, cartellaDi = c => "clienti/" + c, leggiJson = async (p, d) => { const t = await arc.disco.leggi(p); if (t == null) return d; try { return JSON.parse(t); } catch { return d; } };
+function mostraClienti() {
+  const q = $("iCerca").value.trim().toLowerCase(), v = Object.entries(arc.reg.clienti).map(([codice, c]) => ({ codice, ...c })).filter(c => (nomeDi(c) + " " + c.codice).toLowerCase().includes(q)).sort((a, b) => (a.cognome || a.nome || "").localeCompare(b.cognome || b.nome || "", "it"));
+  $("lista").replaceChildren(...v.map(c => { const b = el("button", null, [el("b", nomeDi(c)), el("span", [eta(c.nascita) != null ? eta(c.nascita) + " anni" : "", c.codice].filter(Boolean).join(" · "))]); b.className = "voce"; b.lastChild.className = "et"; b.onclick = () => apriCliente(c.codice); return b; }));
+  if (!v.length) $("lista").append(el("p", q ? "Nessun cliente trovato." : "Ancora nessun cliente. Premi + Nuovo cliente."));
+  $("nArchivio").textContent = arc.disco.interno ? "I clienti sono nella memoria di questo browser, non in una cartella: se cancelli i dati del browser si perdono. Dopo ogni seduta premi Salva la registrazione." : `Archivio in ${arc.disco.dove}` + (arc.chiave ? ", nomi protetti da password." : ", nomi senza password.");
+}
+$("iCerca").oninput = () => arc && mostraClienti();
+let inModifica = null;
+function apriScheda(c) { inModifica = c; $("tScheda").textContent = c ? "Modifica cliente" : "Nuovo cliente"; const x = c || {}; $("fNome").value = x.nome || ""; $("fCognome").value = x.cognome || ""; $("fNascita").value = x.nascita || ""; $("fSesso").value = x.sesso || ""; $("fAltezza").value = x.altezza || ""; vai("scheda"); $("fNome").focus(); }
+$("bNuovo").onclick = () => apriScheda(null); $("bModifica").onclick = () => apriScheda(cliente); $("bAnnulla").onclick = () => vai(inModifica ? "cliente" : "home");
+$("vScheda").onsubmit = async e => { e.preventDefault(); const d = { nome: $("fNome").value.trim(), cognome: $("fCognome").value.trim(), nascita: $("fNascita").value, sesso: $("fSesso").value, altezza: +$("fAltezza").value || null };
+  if (!d.nome && !d.cognome) return avvisa("Scrivi almeno il nome o il cognome.");
+  try { const c = await cambiaRegistro(r => { const codice = inModifica ? inModifica.codice : "C" + String(++r.ultimoCodice).padStart(3, "0"); r.clienti[codice] = { ...r.clienti[codice], ...d, creato: (r.clienti[codice] || {}).creato || new Date().toISOString() }; return codice; }); await apriCliente(c); } catch (x) { avvisa("Cliente non salvato: " + x.message); } };
+
+const TIPI = { monitor: "Monitor", baseline: "Test baseline", minmax: "Minimo e massimo", biofeedback: "Biofeedback" };
+async function apriCliente(codice) {
+  try {
+    const d = cartellaDi(codice), scheda = await leggiJson(d + "/scheda.json", { ultimaSeduta: 0 }), nomi = await arc.disco.elenca(d + "/sedute");
+    const sedute = (await Promise.all(nomi.map(async n => { const s = await leggiJson(`${d}/sedute/${n}/seduta.json`, null); return s && { ...s, cartella: `${d}/sedute/${n}` }; }))).filter(Boolean).sort((a, b) => b.numero - a.numero);
+    cliente = { codice, ...arc.reg.clienti[codice], scheda, sedute, cartelle: nomi };
+  } catch (e) { return avvisa("Non riesco a leggere il cliente: " + e.message); }
+  mostraCliente(); vai("cliente");
+}
+const baselineDi = c => c.sedute.filter(s => s.baseline && !s.simulata), ultimaBaseline = () => cliente && baselineDi(cliente)[0] || null;
+const segno = s => s.simulata ? " (simulata)" : "";
+function mostraCliente() {
+  const c = cliente, a = eta(c.nascita); $("cNome").textContent = nomeDi(c); $("cDati").textContent = [c.codice, a != null ? `${a} anni` : "", c.sesso, c.altezza ? c.altezza + " cm" : ""].filter(Boolean).join(" · ");
+  const b = c.sedute.filter(s => s.baseline), vuoto = t => { const p = el("p", t); p.className = "nota"; return p; };
+  $("cBase").replaceChildren(b.length ? tabella(["Data", "Atti/min", "Insp. s", "Esp. s", "Insp : esp", "Ampiezza, a.u.", "Respiri"], b.map(s => [data(s.inizio) + segno(s) + (s.baseline.affidabile ? "" : " · pochi respiri puliti"), it(s.baseline.fr, 1), it(s.baseline.tI, 1), it(s.baseline.tE, 1), rapporto(s.baseline.tI, s.baseline.tE), it(s.baseline.amp, 1), String(s.baseline.n)])) : vuoto("Non ancora misurata. Apri una nuova seduta e scegli Baseline: dura 4 minuti."));
+  if (b.length > 1) $("cBase").append(vuoto("Frequenza e tempi si confrontano tra date diverse. L'ampiezza dipende anche da come è messa la fascia."));
+  const m = c.sedute.filter(s => s.minmax); $("cMinMax").replaceChildren(m.length ? tabella(["Data", "Minimo", "Tipico", "Massimo", "Massimo / tipico"], m.map(s => [data(s.inizio) + segno(s), it(s.minmax.min, 1), it(s.minmax.tipica, 1), it(s.minmax.max, 1), it(100 * s.minmax.max / s.minmax.tipica, 0) + "%"])) : vuoto("Non ancora misurato."));
+  $("cSedute").replaceChildren(c.sedute.length ? tabella(["N.", "Data", "Tipo", "Durata", "Atti/min", ""], c.sedute.map(s => { const x = el("button", "Apri"); x.setAttribute("aria-label", `Apri la seduta ${s.numero}`); x.onclick = () => apriSeduta(s); return [String(s.numero), data(s.inizio), TIPI[s.tipo] + segno(s) + (s.completo ? "" : ", interrotta"), minuti(s.durata), it(s.medie && s.medie.fr, 1), x]; })) : vuoto("Ancora nessuna seduta."));
+}
+$("bEliminaCliente").onclick = async () => { const c = cliente; if (!confirm(`Elimino ${nomeDi(c)} e tutte le sue ${c.sedute.length} sedute? Non si può annullare.`)) return;
+  try { await cambiaRegistro(r => { delete r.clienti[c.codice]; }); await arc.disco.scrivi("anagrafica.copia.json", await arc.disco.leggi("anagrafica.json")); await arc.disco.elimina(cartellaDi(c.codice)); cliente = null; mostraClienti(); vai("home"); } catch (e) { avvisa("Eliminazione non riuscita: " + e.message); } };
+
+// Riepilogo di una seduta, uguale a fine registrazione e in archivio
+function riepilogo(s) {
+  const out = [], riga = (n, r) => [n, it(r && r.fr, 1), it(r && r.amp, 1), it(r && r.tI, 1), it(r && r.tE, 1), rapporto(r && r.tI, r && r.tE)], T = ["", "Atti/min", "Ampiezza", "Insp. s", "Esp. s", "Insp : esp"], nota = t => { const p = el("p", t); p.className = "nota"; out.push(p); }, box = t => { const d = el("div", null, [t]); d.className = "scorri"; out.push(d); };
+  nota([TIPI[s.tipo] + (s.simulata ? ", dati simulati" : ""), `durata ${minuti(s.durata)}`, s.medie ? `${s.medie.n} respiri validi` : "", s.posizione, s.postura, s.tensione ? `distanza a riposo ${it(s.tensione.riposo_mm, 1)} mm` : "", s.completo ? "" : "interrotta prima della fine"].filter(Boolean).join(" · "));
+  if (s.tipo === "baseline") { box(tabella(T, [riga(s.baseline ? "Baseline" : "Parziale", s.baseline || s.medie)])); if (!s.baseline) nota("Il test non è arrivato in fondo: questi valori non sono entrati nelle baseline."); else if (!s.baseline.affidabile) nota("Meno di 2 minuti di respiro pulito: valori poco affidabili, meglio ripetere."); }
+  else if (s.minmax) box(tabella(["", "Minimo", "Tipico", "Massimo", "Massimo / tipico"], [["Ampiezza, a.u.", it(s.minmax.min, 1), it(s.minmax.tipica, 1), it(s.minmax.max, 1), it(100 * s.minmax.max / s.minmax.tipica, 0) + "%"]]));
+  else if (s.tipo === "minmax") nota("Non ho riconosciuto respiri profondi: ripeti il test.");
+  else if (s.biofeedback) {
+    const p = s.prima, d = s.dopo, v = k => p && d && p[k] ? (d[k] >= p[k] ? "+" : "−") + it(Math.abs(100 * (d[k] / p[k] - 1)), 0) + "%" : "–", o = s.biofeedback.obiettivi;
+    if (s.biofeedback.liberoSaltato) { box(tabella(T, [riga("Dopo, 2 min liberi", d)])); nota("I 2 minuti liberi iniziali sono stati saltati: manca il confronto prima e dopo."); }
+    else box(tabella(T, [riga("Prima, 2 min liberi", p), riga("Dopo, 2 min liberi", d), ["Differenza", v("fr"), v("amp"), v("tI"), v("tE"), ""]]));
+    nota("Obiettivo: " + [o.fr !== 100 ? `frequenza ${o.fr}%` : "", o.amp !== 100 ? `ampiezza ${o.amp}%` : "", o.rapporto ? `rapporto 1 : ${it(o.rapporto, 1)}` : ""].filter(Boolean).join(", ") + `. Scaglione raggiunto: ${s.biofeedback.raggiunto} di 3.`);
+    if (s.biofeedback.scaglioni.length) box(tabella(["Scaglione", "Durata", "Obiettivo atti/min", "Ampiezza", "Respiri in zona"], s.biofeedback.scaglioni.map(x => [String(x.scaglione), minuti(x.durata), it(x.fr, 1), it(x.pAmp, 0) + "%", `${x.inZona} di ${x.respiri}`])));
+  } else { box(tabella(T, [...(s.riferimento ? [riga("Assestamento", s.riferimento)] : []), riga("Seduta", s.medie)])); }
+  return out;
+}
+let seduta = null, rivedi = null;
+async function apriSeduta(s) {
+  seduta = s; rivedi = null; $("sTitolo").textContent = `Seduta ${s.numero}, ${data(s.inizio)} – ${nomeDi(cliente)}`; $("sRiepilogo").replaceChildren(...riepilogo(s)); $("sNote").value = s.note || ""; $("rStato").textContent = "Carico il tracciato…"; $("sSegmento").hidden = true; seg = null; $("rPos").value = 0; vai("seduta"); disegnaRivedi();
+  try { const t = await arc.disco.leggi(`${s.cartella}/${s.file.tracciato}`); if (seduta !== s) return; if (t == null) { $("rStato").textContent = "Il file del tracciato non c'è più."; return; }
+    rivedi = leggiCsv(t); if (!rivedi.t.length) { $("rStato").textContent = "Tracciato vuoto."; return; } posizioni(); preparaSegmento(); } catch (e) { $("rStato").textContent = "Tracciato non leggibile: " + e.message; } }
+const finR = () => +$("rFin").value || Math.max(1, rivedi.t[rivedi.t.length - 1]);
+function posizioni() { if (!rivedi) return; const F = finR(), tot = rivedi.t[rivedi.t.length - 1]; $("rPos").max = Math.max(0, Math.ceil(tot - F)); $("rPos").disabled = tot <= F; disegnaRivedi(); }
+function disegnaRivedi() {
+  const c = $("rTela"), w = c.clientWidth, h = c.clientHeight, r = devicePixelRatio, x = c.getContext("2d"); c.width = w * r | 0; c.height = h * r | 0; x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h); if (!rivedi || !rivedi.t.length || !w) return;
+  const css = getComputedStyle(document.documentElement), C = n => css.getPropertyValue(n).trim(), F = finR(), da = +$("rFin").value ? +$("rPos").value : 0, { t, u } = rivedi, trova = v => { let a = 0, z = t.length; while (a < z) { const m = (a + z) >> 1; if (t[m] < v) a = m + 1; else z = m; } return a; }, i0 = trova(da), i1 = trova(da + F);
+  let lo = Infinity, hi = -Infinity; for (let i = i0; i < i1; i += 5) { if (u[i] < lo) lo = u[i]; if (u[i] > hi) hi = u[i]; } if (!isFinite(lo)) { lo = 0; hi = 1; } const mg = Math.max(1, hi - lo) * 0.1; lo -= mg; hi += mg;
+  const X = v => 40 + (v - da) / F * (w - 52), Y = v => 18 + (hi - v) / (hi - lo) * (h - 42); x.font = "12px system-ui, sans-serif"; x.lineWidth = 1;
+  const g = hi - lo, passo = [0.5, 1, 2, 5, 10, 20, 50].find(p => g / p <= 5) || 100; x.textAlign = "right"; x.strokeStyle = C("--linea"); x.fillStyle = C("--testo2"); for (let v = Math.ceil(lo / passo) * passo; v <= hi; v += passo) { x.beginPath(); x.moveTo(40, Y(v)); x.lineTo(w - 12, Y(v)); x.stroke(); x.fillText(it(v, passo < 1 ? 1 : 0), 34, Y(v) + 4); }
+  if (seg && !seg.intera && seg.a > da && seg.da < da + F) { const p = Math.max(40, X(seg.da)), q = Math.min(w - 12, X(seg.a)); x.fillStyle = C("--guida"); x.globalAlpha = 0.45; x.fillRect(p, 18, q - p, h - 42); x.globalAlpha = 1; }
+  if (seg) for (const e of seg.m.apnee.quali) if (e.a > da && e.da < da + F) { const p = Math.max(40, X(e.da)), q = Math.min(w - 12, X(e.a)); x.fillStyle = C("--att"); x.fillRect(p, h - 28, Math.max(3, q - p), 4); x.fillStyle = C("--testo2"); x.textAlign = "center"; if (q - p > 40) x.fillText("apnea", (p + q) / 2, h - 32); }
+  x.fillStyle = C("--testo2"); const pt = [5, 10, 30, 60, 120, 300, 600, 1200].find(p => F / p <= 7) || 3600; x.textAlign = "center"; for (let v = Math.ceil(da / pt) * pt; v <= da + F; v += pt) x.fillText(minuti(v), Math.max(52, Math.min(X(v), w - 20)), h - 6);
+  x.strokeStyle = C("--serie"); x.lineWidth = F > 60 ? 1.2 : 2; x.lineJoin = "round"; x.beginPath(); let prec = null; const salto = Math.max(1, (i1 - i0) / (w * 8) | 0); for (let i = i0; i < i1; i += salto) { prec != null && t[i] - prec < 0.3 + salto / 100 ? x.lineTo(X(t[i]), Y(u[i])) : x.moveTo(X(t[i]), Y(u[i])); prec = t[i]; } x.stroke();
+  if (seg) for (const e of seg.m.sospiri.quali) if (e.picco > da && e.picco < da + F) { const p = X(e.picco), q = Y(e.alto) - 7; x.fillStyle = C("--testo"); x.beginPath(); x.moveTo(p, q); x.lineTo(p - 5, q - 8); x.lineTo(p + 5, q - 8); x.fill(); }
+  x.fillStyle = C("--testo2"); let fine = -Infinity, riga = 0; for (const e of rivedi.eventi) if (e.t >= da && e.t <= da + F) { x.strokeStyle = C("--testo2"); x.lineWidth = 1; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(X(e.t), 18); x.lineTo(X(e.t), h - 24); x.stroke(); x.setLineDash([]); riga = X(e.t) < fine ? (riga + 1) % 3 : 0; const l = x.measureText(e.testo).width; x.textAlign = X(e.t) + l > w - 14 ? "right" : "left"; x.fillText(e.testo, X(e.t) + (x.textAlign === "left" ? 4 : -4), 12 + riga * 14); fine = X(e.t) + l + 10; }
+  $("rStato").textContent = `Da ${minuti(da)} a ${minuti(Math.min(da + F, t[t.length - 1]))} di ${minuti(t[t.length - 1])}`;
+}
+// Segmento scelto: da, a in secondi esatti; i campi mostrano minuti e secondi interi
+let seg = null, analisi = null; const cfgSeg = { volte: 2, apnea: 10, ...ricordo("respiro.segmento", {}) };
+function preparaSegmento() {
+  analisi = analizzaTraccia(rivedi.t, rivedi.u); $("gVolte").value = cfgSeg.volte; $("gApnea").value = cfgSeg.apnea; cercaEventi(); const f = rivedi.eventi.filter(e => /^fase: /.test(e.testo));
+  $("gFase").replaceChildren(el("option", "Scegli una fase…"), ...f.map((e, i) => { const fine = i + 1 < f.length ? f[i + 1].t : analisi.tot, o = el("option", `${e.testo[6].toUpperCase()}${e.testo.slice(7)}, ${minuti(e.t)}–${minuti(fine)}`); o.value = `${e.t};${fine}`; return o; })); $("gFase").options[0].value = ""; $("gFase").hidden = f.length < 2;
+  $("sSegmento").hidden = false; scegliSegmento(0, analisi.tot);
+}
+function cercaEventi() { analisi.apnee = trovaApnee(analisi, cfgSeg.apnea); analisi.apnee.minimo = cfgSeg.apnea; analisi.sospiri = trovaSospiri(analisi, cfgSeg.volte); }
+function scegliSegmento(da, a, daiCampi) {
+  const tot = analisi.tot; da = Math.max(0, da); a = Math.min(tot, a); if (a >= Math.floor(tot)) a = tot;
+  if (!daiCampi) { const x = Math.floor(da), y = Math.floor(a); $("gDaM").value = x / 60 | 0; $("gDaS").value = x % 60; $("gAM").value = y / 60 | 0; $("gAS").value = y % 60; }
+  const no = !isFinite(da + a) ? "Scrivi minuti e secondi." : da >= tot ? `La seduta dura ${minuti(tot)}.` : a <= da ? "La fine deve venire dopo l'inizio." : ""; $("gStato").hidden = !no; $("gStato").textContent = no;
+  if (no) { seg = null; $("gMisure").replaceChildren(); return disegnaRivedi(); }
+  seg = { da, a, intera: da === 0 && a === tot, m: segmento(analisi, da, a, analisi.apnee, analisi.sospiri) }; $("gMisure").replaceChildren(...mostraSegmento(seg));
+  if (daiCampi !== "fermo") { const F = finR(), p = +$("rPos").value; if (+$("rFin").value && !seg.intera && (seg.da < p || seg.da >= p + F)) $("rPos").value = Math.floor(seg.da); } disegnaRivedi();
+}
+function mostraSegmento({ da, a, m }) {
+  const out = [], rapp = x => x && x.n ? `1 : ${it(x.rap, 1)}` : "–", val = (x, k) => k === "rap" ? rapp(x) : it(x[k], 1), nota = t => { const p = el("p", t); p.className = "nota"; out.push(p); }, box = t => { const d = el("div", null, [t]); d.className = "scorri"; out.push(d); return d; };
+  const quando = (v, f) => v.slice(0, 15).map(f).join(", ") + (v.length > 15 ? "…" : ""), ogni = n => n > 1 ? `1 ogni ${it(m.durata / 60 / n, 1)} min` : "–", x = m.tutto, r = seduta.rifOggi || seduta.riferimento;
+  nota(`Da ${minuti(da)} a ${minuti(a)}, durata ${minuti(m.durata)}.` + (m.esclusi ? ` ${m.esclusi} respiri esclusi dalle medie perché anomali: colpi o movimenti.` : ""));
+  if (!x.n) { nota("Nessun respiro completo in questo segmento."); }
+  else {
+    const u = m.ultimo; box(tabella(["", "Media", "± DS", ...(u ? ["Ultimi 60 s"] : [])], [["Frequenza, atti/min", "fr"], ["Ampiezza, a.u.", "amp"], ["Inspirazione, s", "tI"], ["Espirazione, s", "tE"], ["Insp : esp", "rap"]].map(([n, k]) => [n, val(x, k), it(x.ds[k], k === "rap" ? 2 : 1), ...(u ? [val(u, k)] : [])]).concat([["Respiri contati", String(x.n), "", ...(u ? [String(u.n)] : [])]])));
+    if (r && r.amp) nota(`Ampiezza media: ${it(100 * x.amp / r.amp, 0)}% del respiro tranquillo di quel giorno.`);
+  }
+  out.push(el("h3", `Sospiri: ${m.sospiri.n}`)); const s = m.sospiri, p = m.apnee;
+  if (s.n) { box(tabella(["Ampiezza media", "Rispetto al tipico", "Durata media", "Insp. s", "Esp. s", "Frequenza"], [[it(s.amp, 1), it(s.volte, 1) + " volte", it(s.tB, 1) + " s", it(s.tI, 1), it(s.tE, 1), ogni(s.n)]])); nota("A " + quando(s.quali, e => minuti(e.picco)) + "."); }
+  out.push(el("h3", `Apnee: ${p.n}`));
+  if (p.n) { box(tabella(["Durata media", "La più lunga", "Tempo totale", "Parte del segmento", "Frequenza"], [[it(p.media, 1) + " s", it(p.max, 1) + " s", minuti(p.totale), it(p.quota, 0) + "%", ogni(p.n)]])); nota("A " + quando(p.quali, e => `${minuti(e.da)} (${it(e.a - e.da, 0)} s)`) + "."); }
+  if (x.n && m.minuti.length > 1) { out.push(el("h3", "Minuto per minuto")); box(tabella(["Minuto", "Atti/min", "Ampiezza", "Insp : esp", "Respiri", "Sospiri", "Apnee"], m.minuti.map(q => [`${minuti(q.da)}–${minuti(q.a)}`, it(q.fr, 1), it(q.amp, 1), rapp(q), String(q.n), String(q.sospiri), String(q.apnee)]))).id = "gMinuti"; }
+  return out;
+}
+const campoT = (m, s) => { const a = $(m).value === "" ? NaN : +$(m).value, b = $(s).value === "" ? 0 : +$(s).value; return a >= 0 && b >= 0 ? 60 * a + b : NaN; };
+for (const id of ["gDaM", "gDaS", "gAM", "gAS"]) $(id).oninput = () => { if (!analisi) return; $("gFase").value = ""; scegliSegmento(id[1] === "D" || !seg ? campoT("gDaM", "gDaS") : seg.da, id[1] === "A" || !seg ? campoT("gAM", "gAS") : seg.a, true); };
+$("gTutta").onclick = () => { $("gFase").value = ""; scegliSegmento(0, analisi.tot); }; $("gVista").onclick = () => { const da = +$("rFin").value ? +$("rPos").value : 0; $("gFase").value = ""; scegliSegmento(da, da + finR()); };
+$("gFase").onchange = () => { const [x, y] = $("gFase").value.split(";").map(Number); if (y) scegliSegmento(x, y); };
+for (const [id, k] of [["gVolte", "volte"], ["gApnea", "apnea"]]) $(id).onchange = () => { const e = $(id), v = parseFloat(e.value); if (v >= +e.min && v <= +e.max) cfgSeg[k] = v; e.value = cfgSeg[k]; ricorda("respiro.segmento", cfgSeg); cercaEventi(); if (seg) scegliSegmento(seg.da, seg.a, "fermo"); };
+$("rFin").onchange = posizioni; $("rPos").oninput = disegnaRivedi; addEventListener("resize", () => { if (vista0 === "seduta") disegnaRivedi(); });
+async function scriviSeduta(s) { const { cartella, ...dati } = s; await arc.disco.scrivi(cartella + "/seduta.json", JSON.stringify(dati, null, 1)); }
+$("bSalvaNote").onclick = async () => { seduta.note = $("sNote").value; try { await scriviSeduta(seduta); $("bSalvaNote").textContent = "Salvate"; setTimeout(() => $("bSalvaNote").textContent = "Salva le note", 1500); } catch (e) { avvisa("Note non salvate: " + e.message); } };
+const scaricaSalvato = async k => { const s = seduta; try { const t = await arc.disco.leggi(`${s.cartella}/${s.file[k]}`); if (t == null) return avvisa("Il file non c'è più."); await scarica(s.file[k], t); } catch (e) { avvisa("File non leggibile: " + e.message); } };
+$("bSGrezzo").onclick = () => scaricaSalvato("tracciato"); $("bSRespiri").onclick = () => scaricaSalvato("respiri");
+$("bEliminaSeduta").onclick = async () => { if (!confirm(`Elimino la seduta ${seduta.numero}? Non si può annullare.`)) return; try { await arc.disco.elimina(seduta.cartella); await apriCliente(cliente.codice); } catch (e) { avvisa("Eliminazione non riuscita: " + e.message); } };
+
+// ---------- Viste ----------
+let vista0 = "home", vistaPrima = "home";
+function vai(v) {
+  if (reg && v !== "monitor") return avvisa("Premi prima Stop: la registrazione è in corso.");
+  if (raccolta || distanza) return avvisa("Aspetta la fine della misura.");
+  if (v === "impostazioni" && vista0 !== v) vistaPrima = vista0; tensioneChiudi(); vista0 = v; avvisa("");
+  for (const [n, id] of Object.entries({ home: "vHome", scheda: "vScheda", cliente: "vCliente", seduta: "vSeduta", monitor: "vMonitor", impostazioni: "vImp" })) $(id).hidden = n !== v;
+  $("bIndietro").hidden = v === "home"; $("bIndietro").textContent = v === "impostazioni" ? "← Indietro" : (v === "monitor" || v === "seduta") && cliente ? "← " + nomeDi(cliente) : "← Clienti"; $("bImp").hidden = v === "impostazioni"; scrollTo(0, 0); adatta();
+}
+$("bIndietro").onclick = () => { if (vista0 === "impostazioni") return vai(vistaPrima); if (vista0 === "monitor" && cliente && !reg) return arc ? apriCliente(cliente.codice) : vai("home"); if (vista0 === "seduta") return vai("cliente"); if (vista0 !== "home" && !reg && arc) { cliente = null; mostraClienti(); } vai("home"); };
+$("bImp").onclick = () => { vai("impostazioni"); $("nDove").textContent = arc ? `Aperto: ${arc.disco.dove}.` : "Nessun archivio aperto."; $("fCambiaPw").hidden = !arc; mostraCal(); };
+function apriMonitor() { sincronizza(); $("mNome").textContent = cliente ? nomeDi(cliente) : "Senza cliente"; $("campiSeduta").hidden = !cliente; const p = cliente && cliente.scheda.preferenze || {}; $("iPos").value = p.posizione || "3 cm sopra l'ombelico"; $("iPostura").value = p.postura || "supino"; if (p.bio) Object.assign(bio, p.bio); $("fine").hidden = true; scegliModo("monitor"); vai("monitor"); }
+$("bSeduta").onclick = apriMonitor; $("bLibero").onclick = () => { cliente = null; apriMonitor(); };
+
+// ---------- Zero del sensore, ricordato per ogni fascia ----------
+const VUOTA = { zero: 1650, k: K_TEORICA, metodo: null, quando: null, d0: 5 };
+let fasce = ricordo("respiro.fasce", null), nomeFascia = ricordo("respiro.ultimaFascia", "Respiro-1");
+if (!fasce) { fasce = {}; const v = ricordo("respiro.taratura", null); if (v && v.metodo) fasce[nomeFascia] = { addome: { zero: v.zero, k: v.k, metodo: v.metodo, quando: v.quando, d0: 5 } }; }   // dalla versione 8
+let cal = { ...VUOTA, ...(fasce[nomeFascia] || {}).addome };
+function usaFascia(n) { nomeFascia = n; ricorda("respiro.ultimaFascia", n); cal = { ...VUOTA, ...(fasce[n] || {}).addome }; ricomincia(); mostraCal(); }
+function salvaCal() { fasce[nomeFascia] = { ...fasce[nomeFascia], addome: { ...cal } }; ricorda("respiro.fasce", fasce); if (arc) arc.disco.scrivi("fasce.json", JSON.stringify(fasce, null, 1)).catch(e => avvisa("Zero salvato solo in questo browser: " + e.message)); }
+async function uniscifasce() {                // vince la misura piu' recente, tra browser e archivio
+  try { const f = await leggiJson("fasce.json", {}); let diverso = false; for (const [n, x] of Object.entries(f)) if (x.addome && x.addome.metodo && (!fasce[n] || !fasce[n].addome || !(fasce[n].addome.quando > x.addome.quando))) fasce[n] = x; for (const n in fasce) if (JSON.stringify(f[n]) !== JSON.stringify(fasce[n])) diverso = true;
+    ricorda("respiro.fasce", fasce); if (diverso) await arc.disco.scrivi("fasce.json", JSON.stringify(fasce, null, 1)); if (!reg) usaFascia(nomeFascia); } catch { } }
+
+// ---------- Flusso delle misure ----------
+const cfgAvvisi = { apnea: false, apneaS: 10, corto: false, cortoS: 3, piccolo: false, piccoloP: 50, suono: true, vibra: true, ...ricordo("respiro.avvisi", {}) };
+let rifOggi = null;                          // respiro tranquillo misurato oggi, per questo cliente e con la fascia messa cosi'
+let ril = new Rilevatore(null), oro = new Orologio(), avv = new Avvisi(cfgAvvisi);
+const FIN = 60; let finestra = 60, vista = [], segni = [], tOra = null, ultimoArrivo = 0, erroreSensore = false, ultimiMv = [], medie = [];
+let distanza = null, raccolta = null, persi = 0, ricevuti = 0, reg = null, eventiVista = [];
+const guida = new Guida(); let guidaAttesa = null, livello = null, ultimoIndice = -Infinity;
+function mettiRif(r) { rifOggi = r; ril.rif = r ? r.amp : null; avv.azzera(); mostraAvvisi(); }
+// L'assestamento si fa una volta al giorno per ogni cliente: qui si ricorda se c'e' gia' stato, e con quale riferimento
+const oggi = new Map(), chiaveOggi = (codice, sim, d = new Date()) => `${d.toDateString()}|${codice}|${sim ? "sim" : ""}`; let kOggi = null, assestaMano = null, assestaOra = null, liberoSi = true;   // liberoSi: 2 minuti liberi prima del training; torna attivo dopo ogni seduta
+function dOggi() { const sim = !!simulata(), m = oggi.get(kOggi); if (m) return m; if (!cliente) return null;
+  const v = cliente.sedute.filter(s => !!s.simulata === sim && new Date(s.inizio).toDateString() === new Date().toDateString() && (s.assestato == null ? s.durata >= 60 : s.assestato)); if (!v.length) return null;
+  const r = v.find(s => s.rifOggi); return { rif: r ? r.rifOggi : null }; }
+function sincronizza() {                      // cambia cliente, giorno o fascia: vale un altro riferimento
+  if (reg) return; const k = chiaveOggi(cliente ? cliente.codice : "senza-codice", simulata()); let d;
+  if (k !== kOggi) { kOggi = k; assestaMano = null; liberoSi = true; assestaOra = null; d = dOggi(); mettiRif(d && d.rif && Math.abs(d.rif.zero - cal.zero) < 0.01 ? d.rif : null); } else d = dOggi();
+  const v = assestaMano == null ? !d : assestaMano; $("iAssesta").checked = v; $("nAssesta").textContent = d ? "Già fatto oggi. Rimetti la spunta se hai tolto o spostato la fascia." : "Serve solo alla prima registrazione di oggi. Si può saltare anche mentre è in corso.";
+  if (v !== assestaOra) { assestaOra = v; spiega(); }
+}
+
+function misura(mV, ms) {
+  const t = oro.secondi(ms, Date.now() / 1000); ultimoArrivo = performance.now() / 1000;   // Date: va avanti anche a telefono addormentato
+  tOra = t;
+  if (mV == null) { if (!erroreSensore) { erroreSensore = true; evento("errore sensore"); } return; }
+  if (erroreSensore) { erroreSensore = false; evento("sensore di nuovo attivo"); }
+  ultimiMv.push(mV); if (ultimiMv.length > 800) ultimiMv.shift();
+  if (raccolta) { raccolta.v.push(mV); if (raccolta.v.length >= raccolta.n) { const r = raccolta; raccolta = null; r.fine(r.v); } }
+  const u = espansione(mV, cal);
+  medie.push(u); if (medie.length > 20) medie.shift();          // 0,2 s: basta a pulire la linea, ritardo 0,1 s
+  vista.push({ t: t - (medie.length - 1) / 2 / FC, u: media(medie) });
+  while (vista.length && vista[0].t < t - FIN - 1) vista.shift();
+  while (segni.length && segni[0].t < t - FIN - 1) segni.shift();
+  while (eventiVista.length && eventiVista[0].t < t - FIN - 1) eventiVista.shift();
+  if (reg) { reg.c.t.push(t - reg.t0); reg.c.mv.push(mV); reg.c.u.push(u); }
+  if (distanza) { distanza.c.t.push(t); distanza.c.mv.push(mV); }
+  for (const e of ril.aggiungi(t, u, mV)) {
+    if (e.tipo === "interruzione") { medie = []; evento("interruzione dati"); vista.push({ t, u: NaN }); }
+    else if (e.tipo === "respiro") {
+      if (reg && e.inizio >= reg.t0) { reg.respiri.push({ ...e, inizio: e.inizio - reg.t0, picco: e.picco - reg.t0, fine: e.fine - reg.t0 }); fasi(reg.prot.respiro(e, t)); controllaIndice(t); }
+      mostraRespiro(e); if (!raccolta && !distanza) for (const a of avv.respiro(e, rifOggi && rifOggi.amp)) scatta(a); }
+    else { segni.push(e); if (e.tipo === "minimo") { const m = segni.filter(s => s.tipo === "minimo").slice(-5); livello = mediana(m.map(s => s.s)); if (guidaAttesa != null && e.t >= guidaAttesa - 1) { guida.aggancia(e.t); guidaAttesa = null; } } }
+  }
+  if (reg) fasi(reg.prot.passo(t));
+  if (guidaAttesa != null && t - guidaAttesa > 15) { guida.aggancia(t); guidaAttesa = null; }
+  if (!raccolta && !distanza) for (const a of avv.passo(ril.liscio, ril.ampTipica())) scatta(a); else avv.azzera();
+}
+function fasi(v) {                            // il protocollo ha cambiato qualcosa
+  for (const a of v) {
+    evento(a.testo); if (reg.prot.rif && rifOggi !== reg.prot.rif) { rifOggi = reg.prot.rif; ril.rif = rifOggi.amp; mostraAvvisi(); }
+    if (a.fase === "training") { guida.libera(); guidaAttesa = tOra; } else if (a.fase) guida.libera();
+    if (a.titolo && !daMemoria) anima(a.titolo, a.fase === "assestamento" ? "Un minuto per mettersi comodi. Si può saltare" : a.sotto);
+  }
+}
+let animaFine = null;
+function anima(titolo, testo) { const a = $("anima"); $("anTitolo").textContent = titolo; $("anTesto").textContent = testo || ""; a.hidden = true; void a.offsetWidth; a.hidden = false; clearTimeout(animaFine); animaFine = setTimeout(() => { a.hidden = true; }, 2800); }
+function controllaIndice(t) {
+  const c = reg.prot.cfg; if (!c.indice || reg.prot.fase !== "training") return; const r = ril.riassunto(t), i = r ? reg.prot.indice(r) : NaN;
+  if (i > 110 && t - ultimoIndice >= 30) { ultimoIndice = t; scatta({ tipo: "indice", testo: "frequenza × ampiezza oltre 110%" }); }
+}
+// ---------- Avvisi ----------
+let allarme = null, audio = null;
+function scatta(a) {
+  evento(a.testo); if (daMemoria) return;     // gia' passato: si annota soltanto
+  if (a.tipo === "fineApnea") { if (allarme && allarme.apnea) allarme = { testo: a.testo, fino: performance.now() + 4000 }; return; }
+  allarme = { testo: a.testo, apnea: a.tipo === "apnea", fino: performance.now() + 5000 }; segnala();
+}
+function segnala() { if (cfgAvvisi.suono) suona(); if (cfgAvvisi.vibra) vibra(); }
+function preparaAudio() {                     // i browser danno il suono solo dopo un tocco
+  if (!cfgAvvisi.suono) return; try { const A = window.AudioContext || window.webkitAudioContext; if (navigator.audioSession) navigator.audioSession.type = "playback"; if (!audio) audio = new A(); if (audio.state !== "running") audio.resume().catch(() => { }); } catch { } }
+addEventListener("pointerdown", preparaAudio); addEventListener("click", preparaAudio);
+function suona() { try { if (!audio) return; for (const k of [0, 0.8]) { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + 0.05 + k; o.frequency.value = 660; o.connect(g); g.connect(audio.destination);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.4, t + 0.03); g.gain.setValueAtTime(0.4, t + 0.45); g.gain.linearRampToValueAtTime(0, t + 0.5); o.start(t); o.stop(t + 0.52); } } catch { } }
+function vibra() {                            // il telefono se puo' (Android), e il motorino sul XIAO se c'e'
+  try { if (navigator.vibrate) navigator.vibrate([500, 300, 500]); } catch { }
+  if (comandi) { const b = new DataView(new ArrayBuffer(6)); b.setUint8(0, 2); b.setUint16(1, 500, true); b.setUint16(3, 300, true); b.setUint8(5, 2); scrivi(b.buffer); }
+}
+const CAMPI = { aApnea: "apnea", aApneaS: "apneaS", aCorto: "corto", aCortoS: "cortoS", aPiccolo: "piccolo", aPiccoloP: "piccoloP", aSuono: "suono", aVibra: "vibra" };
+function mostraAvvisi() {
+  for (const [id, k] of Object.entries(CAMPI)) if ($(id).type === "checkbox") $(id).checked = cfgAvvisi[k]; else if (document.activeElement !== $(id)) $(id).value = cfgAvvisi[k];
+  $("aCortoFr").textContent = `cioè oltre ${it(60 / cfgAvvisi.cortoS, 0)} atti/min`; const r = riassuntoAvvisi(); $("nAvvisiBreve").textContent = r === "nessuna" ? "spenti" : r;
+  const n = []; if (cfgAvvisi.piccolo && !rifOggi) n.push("Per i respiri superficiali serve il riferimento di oggi: lo misura il minuto di assestamento.");
+  if (cfgAvvisi.vibra) n.push((navigator.vibrate ? "Questo browser prevede la vibrazione del telefono. " : "Questo browser non permette alle pagine web di far vibrare il telefono. ") + (comandi ? "Il comando va anche al motorino sul pin D1 del XIAO, se montato." : "Il motorino sul XIAO richiede il programma versione 5 e il collegamento Bluetooth."));
+  $("nAvvisi").textContent = n.join(" ");
+}
+for (const [id, k] of Object.entries(CAMPI)) $(id).onchange = () => { const e = $(id);
+  if (e.type === "checkbox") cfgAvvisi[k] = e.checked; else { const v = parseFloat(e.value); if (v >= +e.min && v <= +e.max) cfgAvvisi[k] = v; e.value = cfgAvvisi[k]; }
+  ricorda("respiro.avvisi", cfgAvvisi); avv.azzera(); mostraAvvisi(); if (reg) evento("soglie: " + riassuntoAvvisi()); };
+const riassuntoAvvisi = () => { const c = cfgAvvisi, v = []; if (c.apnea) v.push(`apnea ${c.apneaS} s`); if (c.corto) v.push(`corti ${c.cortoS} s`); if (c.piccolo) v.push(`superficiali ${c.piccoloP}%`); return v.join("; ") || "nessuna"; };
+$("bAvviso").onclick = () => { allarme = { testo: "prova avviso", fino: performance.now() + 3000 }; preparaAudio(); segnala(); };
+function evento(testo) { if (tOra == null) return; eventiVista.push({ t: tOra, testo }); if (reg) reg.eventi.push({ t: tOra - reg.t0, testo }); }
+function ricomincia() { ril = new Rilevatore(rifOggi && rifOggi.amp); avv.azzera(); vista = []; segni = []; medie = []; livello = null; $("tab").replaceChildren(); }
+
+// ---------- Collegamenti ----------
+let veglia = null, chiudi = null, fonte = "";
+function collegato(nome, f) { fonte = nome; chiudi = f; if (!reg) ril.azzera(); stato("ok", "Collegata: " + nome); for (const b of ["bBle", "bUsb", "bDemo"]) $(b).hidden = true; $("bStacca").hidden = false; $("bReg").disabled = false; sveglia(); }
+async function sveglia() {                    // lo schermo resta acceso finche' si e' collegati
+  try { if (chiudi && document.visibilityState === "visible" && (!veglia || veglia.released)) veglia = await navigator.wakeLock.request("screen"); } catch { }
+}
+document.addEventListener("visibilitychange", sveglia);
+function scollegato(msg) { chiudi = null; if (veglia) { veglia.release().catch(() => { }); veglia = null; } bat = null; $("batteria").hidden = true; stato(msg ? "err" : "", msg || "Fascia non collegata"); for (const b of ["bBle", "bUsb", "bDemo"]) $(b).hidden = b === "bUsb" && !navigator.serial; $("bStacca").hidden = true; if (!reg) $("bReg").disabled = true; }
+function stato(cl, testo) { $("stato").className = "stato " + cl; $("stato").textContent = testo; }
+function avvisa(t) { $("avviso").hidden = !t; $("avviso").textContent = t || ""; }
+
+// Ogni pacchetto porta il tempo del XIAO: se manca un pezzo, durante una registrazione, lo si chiede alla
+// memoria del XIAO e intanto si mettono in coda i nuovi, cosi' le misure entrano sempre in ordine.
+let bt = null, comandi = null, memoria = 0, avvio = null, ultimoMs = null, rec = null, daMemoria = false, codaGatt = Promise.resolve();
+function pacchetto(dv) { const p = leggiPacchetto(dv); ricevuti++; if (p.batteria) batteria(p.batteria); if (rec) rec.coda.push(p); else elabora(p); }
+function elabora(p) {                         // false: manca un pezzo, l'ho chiesto
+  const m0 = p.misure[0].ms;
+  if (ultimoMs != null) {
+    if (m0 < ultimoMs - 2000) ultimoMs = null;                       // il XIAO e' ripartito
+    else if (m0 < ultimoMs - 20) return true;                        // gia' visto
+    else if (m0 - ultimoMs > 45) {
+      if (comandi && memoria && reg && !p.arreso) { rec = { da: ultimoMs, a: m0, coda: [p], tentativi: 0, mosso: 0 }; chiediStoria(); return false; }
+      const k = Math.round((m0 - ultimoMs - 10) / 50); if (k < 1000) persi += k;
+    }
+  }
+  for (const m of p.misure) misura(m.mV, m.ms); ultimoMs = p.misure[p.misure.length - 1].ms; return true;
+}
+const scrivi = b => { const c = comandi; if (!c) return Promise.resolve(); return codaGatt = codaGatt.then(() => c.writeValueWithResponse ? c.writeValueWithResponse(b) : c.writeValue(b)).catch(() => { }); };   // una scrittura alla volta
+function chiediStoria() { rec.mosso = performance.now(); const b = new DataView(new ArrayBuffer(9)); b.setUint8(0, 1); b.setUint32(1, Math.max(0, ultimoMs - 10), true); b.setUint32(5, Math.max(0, rec.a - 20), true); scrivi(b.buffer); }
+function storia(dv) {
+  if (!rec) return; const r = leggiStoria(dv); rec.mosso = performance.now();
+  if (r.fine != null) { if (r.fine === Math.max(0, rec.a - 20)) fineStoria(); return; }
+  daMemoria = true; for (const b of r.blocchi) if (b[0].ms >= ultimoMs - 20 && b[0].ms < rec.a - 20) { for (const m of b) misura(m.mV, m.ms); ultimoMs = b[4].ms; rec.tentativi = 0; } daMemoria = false;
+}
+function fineStoria() {
+  const r = rec, presi = (ultimoMs - r.da) / 1000; rec = null; if (presi > 5) evento(`dati recuperati dal XIAO, ${Math.round(presi)} s`);
+  r.coda[0].arreso = true; daMemoria = r.coda.length > 100; while (r.coda.length) if (!elabora(r.coda.shift())) { rec.coda.push(...r.coda); break; } daMemoria = false;
+}
+function controllaStoria() {                  // senza notizie da 4 s: richiede; dopo 3 volte a vuoto va avanti col buco
+  if (!rec || !bt || bt.riprovo || performance.now() - rec.mosso < 4000) return;
+  if (++rec.tentativi > 3) fineStoria(); else chiediStoria();
+}
+let bat = null, batBassa = false;
+function batteria(b) {
+  bat = b; const c = b.mV ? carica(b.mV) : null, el = $("batteria"); el.hidden = false;
+  $("batPieno").setAttribute("width", c == null ? 0 : Math.max(1, 17 * c / 100)); $("batPieno").setAttribute("fill", c == null || c > 15 ? "currentColor" : "var(--err)");
+  $("batTesto").textContent = c == null ? "batteria non misurata" : `circa ${c}%` + (b.usb ? ", USB collegata" : c <= 15 ? ", da caricare" : "");
+  el.title = c == null ? "Servono due resistenze sul pin D0" : `${it(b.mV / 1000, 2)} V. Stima dalla tensione.` + (b.usb ? " Con l'USB collegata può risultare più alta del vero; con l'interruttore spento non indica la batteria." : "");
+  if (c != null && c <= 15 && !b.usb && !batBassa) { batBassa = true; evento("batteria bassa"); avvisa(`Batteria quasi scarica (circa ${c}%). Ricaricala prima di una seduta lunga.`); }
+  if (c > 25) batBassa = false;
+}
+async function perche(e, via) {              // l'errore del browser, tradotto in cosa fare
+  const m = e.message || "", coda = ` [${e.name}: ${m}]`, bt = via === "bluetooth";
+  if (window.top !== window || /permissions policy|sandbox/i.test(m)) return "La pagina è aperta dentro un'anteprima, che non può usare Bluetooth né USB. Scarica il file sul PC e aprilo con Chrome o Edge: clic destro sul file, Apri con." + coda;
+  if (bt && /globally disabled|disabled|policy/i.test(m)) return "Il Bluetooth per le pagine web è disattivato in questo browser, forse dall'amministratore del PC. Prova con l'altro tra Chrome ed Edge, oppure usa Collega USB." + coda;
+  if (bt && (/adapter/i.test(m) || (navigator.bluetooth.getAvailability && !(await navigator.bluetooth.getAvailability().catch(() => true))))) return IOS ? "Il Bluetooth non è disponibile: accendilo in Impostazioni e consenti a quest'app di usarlo in Impostazioni, Privacy e sicurezza, Bluetooth." + coda : "Il browser non trova il Bluetooth del PC. Accendilo in Impostazioni di Windows, Bluetooth e dispositivi, poi riprova. Se la voce non c'è, il PC non ha il Bluetooth: usa Collega USB." + coda;
+  if (/cancel|No port selected/i.test(m)) return bt ? "Nessun dispositivo scelto. Se Respiro-1 non era nell'elenco, controlla che il LED arancione lampeggi lento e che il XIAO non sia già collegato a un'altra pagina o al telefono." : "Nessuna porta scelta. Se il XIAO non era nell'elenco, prova un altro cavo USB, che trasmetta anche i dati.";
+  return "Collegamento rifiutato dal browser." + coda;
+}
+async function bluetooth() {
+  if (!navigator.bluetooth) return avvisa(IOS ? NO_BT_IOS : "Questo browser non può usare il Bluetooth. Apri la pagina con Chrome o Edge.");
+  avvisa(""); stato("att", "Cerco il dispositivo…");
+  let disp; try { disp = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVIZIO] }] }); }
+  catch (e) { stato("", "Fascia non collegata"); return avvisa(await perche(e, "bluetooth")); }
+  if (bt) bt.voluto = false; const b = bt = { disp, voluto: true, riprovo: false };
+  disp.addEventListener("gattserverdisconnected", () => riconnetti(b));
+  stato("att", "Collegamento in corso…");
+  try { if (!reg) usaFascia(disp.name || nomeFascia); await apri(b); avvisa(""); collegato(disp.name || "Bluetooth", () => { b.voluto = false; comandi = null; disp.gatt.disconnect(); }); }
+  catch (e) { b.voluto = false; scollegato("Collegamento non riuscito"); avvisa("Bluetooth non riuscito: " + e.message + ". Controlla che il LED lampeggi lento e riprova."); }
+}
+const suDati = e => pacchetto(e.target.value), suStoria = e => storia(e.target.value);
+async function apri(b) {
+  const sv = await (await b.disp.gatt.connect()).getPrimaryService(SERVIZIO); let com = null, info = null;
+  try { com = await sv.getCharacteristic(COMANDI); const v = await com.readValue(); info = { avvio: v.getUint32(0, true), memoria: v.getUint32(4, true) };
+    const st = await sv.getCharacteristic(STORIA); st.addEventListener("characteristicvaluechanged", suStoria); await st.startNotifications(); } catch { com = info = null; }   // programma vecchio sul XIAO: si va avanti senza memoria
+  if (!b.voluto) return;
+  if (!info || info.avvio !== avvio) { ultimoMs = null; if (rec) { const c = rec.coda; rec = null; c.forEach(elabora); } }   // riacceso: la memoria di prima non c'e' piu'
+  comandi = com; avvio = info && info.avvio; memoria = info ? info.memoria : 0; codaGatt = Promise.resolve(); mostraAvvisi();
+  const c = await sv.getCharacteristic(DATI); c.addEventListener("characteristicvaluechanged", suDati); await c.startNotifications();
+  if (rec) chiediStoria();
+}
+async function riconnetti(b) {                // durante una registrazione riprova finche' non torna
+  if (b.riprovo || !b.voluto || !chiudi) return; b.riprovo = true; comandi = null; evento("Bluetooth perso");
+  for (let i = 0; (i < 60 || reg) && b.voluto; i++) {
+    await new Promise(r => setTimeout(r, i ? 2000 : 300)); if (!b.voluto) break;
+    try { await Promise.race([apri(b), new Promise((_, no) => setTimeout(() => no(new Error("tempo scaduto")), 15000))]); b.riprovo = false; ultimoArrivo = performance.now() / 1000; sveglia(); return; }
+    catch { try { b.disp.gatt.disconnect(); } catch { } } }
+  b.riprovo = false; if (b.voluto) { b.voluto = false; scollegato("Collegamento perso"); }
+}
+async function usb() {
+  if (!navigator.serial) return avvisa("Questo browser non può usare la porta USB. Apri la pagina con Chrome o Edge.");
+  avvisa(""); let porta; try { porta = await navigator.serial.requestPort(); } catch (e) { return avvisa(await perche(e, "usb")); }
+  try { await porta.open({ baudRate: 115200, bufferSize: 8192 }); } catch (e) { return avvisa("Porta occupata: chiudi il Monitor seriale di Arduino e riprova. (" + e.message + ")"); }
+  let voluto = true; const lettore = porta.readable.getReader(), dec = new TextDecoder(); let resto = "";
+  avvisa(""); ultimoMs = null; collegato("USB", () => { voluto = false; lettore.cancel().catch(() => { }); });
+  try { for (;;) { const { value, done } = await lettore.read(); if (done) break;
+      resto += dec.decode(value, { stream: true }); const righe = resto.split("\n"); resto = righe.pop().slice(-200);
+      for (const r of righe) { const m = leggiRiga(r); if (m) m.batteria ? batteria(m.batteria) : misura(m.mV, m.ms); } } } catch { }
+  try { lettore.releaseLock(); await porta.close(); } catch { }
+  if (voluto) { evento("USB persa"); scollegato("USB scollegata"); } else scollegato();
+}
+function dimostrazione() {                   // persona simulata: 13 atti/min, poco regolare; nel training segue l'onda, nei profondi respira a fondo
+  let i = 0, c = null; const t0 = performance.now(), base = (performance.now() | 0), caso = k => 1 + (Math.random() - 0.5) * 2 * k;
+  const ciclo = s => { const p = reg && reg.prot, g = p && p.fase === "training" ? p.bersaglio() : null, prof = p && p.fase === "profondi";
+    let tB = g ? g.tB * caso(0.06) : prof ? 8 : 60 / (13 + 1.2 * Math.sin(s / 17)) * caso(0.08), a = g ? g.amp / p.base.amp * caso(0.07) : prof ? 2.6 * caso(0.05) : caso(0.12);
+    if (g) { const x = guida.cicli.find(q => Math.abs(q.t - tOra - tB) < 0.25 * tB); if (x) tB = x.t - tOra; }
+    return { s, tB, tI: tB * (g ? 1 / (1 + g.rap) : 0.42), a }; };
+  const id = setInterval(() => { while (i * 1000 / FC < performance.now() - t0) { const s = i / FC; if (!c || s >= c.s + c.tB) c = ciclo(s); const x = s - c.s, on = x < c.tI ? 1 - Math.cos(Math.PI * x / c.tI) : 1 + Math.cos(Math.PI * (x - c.tI) / (c.tB - c.tI));
+      const d = 5.6 * (1 + 0.08 * c.a * on / 2 + 0.001 * Math.sin(2 * Math.PI * 1.15 * s));
+      misura(cal.zero + cal.k * campo(d) + (Math.random() - 0.5) * 1.2, base + i * 10); i++; } }, 50);
+  collegato("dati simulati", () => { clearInterval(id); scollegato(); });
+}
+$("bBle").onclick = bluetooth; $("bUsb").onclick = usb; $("bDemo").onclick = () => { dimostrazione(); if (!cliente && vista0 === "home") avvisa("Dati simulati attivi. Apri un cliente, oppure premi Monitor senza cliente. Le sedute fatte così restano segnate come simulate."); };
+$("bStacca").onclick = () => { const f = chiudi; if (f) { f(); if (fonte !== "USB") scollegato(); } };
+
+
+// ---------- Taratura del sensore ----------
+const simulata = () => chiudi && fonte === "dati simulati";
+function bloccata() { const m = reg ? "Premi prima Stop." : simulata() ? "Con i dati simulati la taratura non si può cambiare: premi prima Scollega." : ""; if (m) avvisa(m); return !!m; }
+function raccogli(n, bottone, fine) {
+  if (bloccata()) return;
+  if (!chiudi) return avvisa("Collega prima la fascia.");
+  if (raccolta || distanza) return;
+  avvisa(""); const testo = bottone.textContent; bottone.disabled = true; bottone.textContent = "Misuro, resta fermo…";
+  const riprendi = () => { bottone.disabled = false; bottone.textContent = testo; clearTimeout(scad); };
+  const scad = setTimeout(() => { raccolta = null; riprendi(); avvisa("Non sono arrivate abbastanza misure. Controlla il collegamento."); }, n * 10 + 5000);
+  raccolta = { v: [], n, fine: v => { riprendi(); const m = media(v), sd = Math.sqrt(media(v.map(x => (x - m) ** 2)));
+    if (sd > 3) return avvisa(`Segnale instabile (oscilla di ${it(sd, 1)} mV): tieni fermi sensore e magnete e ripeti.`); fine(m, sd); } };
+}
+const fuoriZero = z => z < 1480 || z > 1820;
+function nuovoZero(zero, k, metodo) {
+  Object.assign(cal, { zero, k, metodo, quando: new Date().toISOString() }); rifOggi = null; ricomincia(); mostraCal(); avvisa(""); salvaCal();
+  if (fuoriZero(zero)) avvisa(`Lo zero è ${it(zero, 0)} mV, fuori dall'intervallo atteso 1480–1820. Controlla che il magnete fosse lontano e i collegamenti del sensore.`);
+}
+$("bZero").onclick = e => raccogli(500, e.target, m => nuovoZero(m, K_TEORICA, "magnete lontano"));
+$("bZeroScrivi").onclick = () => { if (bloccata()) return; const z = parseFloat($("iZero").value.replace(",", ".")); if (!(z >= 1300 && z <= 2000)) return avvisa("Scrivi lo zero in millivolt, per esempio 1689,35."); nuovoZero(z, cal.metodo ? cal.k : K_TEORICA, "scritto a mano"); $("iZero").value = ""; };
+$("iD0").onchange = () => { const d = +$("iD0").value; if (d >= 3 && d <= 20) { cal.d0 = d; salvaCal(); } mostraCal(); };
+$("bD0").onclick = e => { if (!cal.metodo) return avvisa("Imposta prima lo zero del sensore."); raccogli(300, e.target, m => { const d = distanzaMm(m, cal); if (d < 3 || d > 20) return avvisa(`Risultano ${it(d, 1)} mm: controlla che la fascia sia intera e appoggiata, poi ripeti.`); cal.d0 = Math.round(d * 10) / 10; salvaCal(); mostraCal(); }); };
+let punti = [];
+const mostraPunti = () => { $("punti").textContent = punti.map(p => `${it(p.d, 1)} mm: ${it(p.mV, 1)} mV`).join("   ·   "); };
+$("bPunto").onclick = e => { const d = +$("iDist").value; if (!(d >= 4 && d <= 35)) return avvisa("Scrivi una distanza tra 4 e 35 mm.");
+  raccogli(300, e.target, m => { punti = punti.filter(p => p.d !== d); punti.push({ d, mV: m }); mostraPunti(); }); };
+$("bPuntiVia").onclick = () => { punti = []; mostraPunti(); };
+$("bFit").onclick = () => {
+  if (bloccata()) return;
+  const ds = punti.map(p => p.d); if (punti.length < 3 || Math.max(...ds) - Math.min(...ds) < 4) return avvisa("Servono almeno 3 distanze, con almeno 4 mm tra la più corta e la più lunga.");
+  const f = daRighello(punti); if (f.k < 0.3 || f.k > 3) return avvisa("I punti non seguono l'andamento di un magnete. Controlla le distanze e ripeti.");
+  nuovoZero(f.zero, f.k, "righello, " + punti.length + " punti"); };
+let prove = []; try { prove = JSON.parse(localStorage.getItem("respiro.prove") || "[]"); } catch { }
+function mostraProve() {
+  $("tProve").replaceChildren(...prove.map(p => { const tr = document.createElement("tr"); for (const x of [p.sede, it(p.d, 1), it(p.mV, 1), it(p.rumore, 2), it(p.rapporto, 0), it(p.max, 0), it(p.allungamento, 1), it(p.profondo, 0), p.esito]) { const td = document.createElement("td"); td.textContent = x; tr.append(td); } return tr; }));
+  const m = migliore(prove); $("migliore").textContent = m ? `Migliore finora: ${it(m.d, 1)} mm (${m.sedi.join(" e ")}).` + (m.sedi.length < 2 ? " Prova anche l'altra sede." : "") : prove.length ? "Nessuna distanza risulta ancora buona in tutte le sedi provate." : "";
+  try { localStorage.setItem("respiro.prove", JSON.stringify(prove)); } catch { }
+}
+$("bProva").onclick = () => {
+  if (bloccata()) return; if (!chiudi) return avvisa("Collega prima la fascia."); if (!cal.metodo) return avvisa("Imposta prima lo zero del sensore: serve a sapere quanto margine resta al sensore.");
+  if (distanza || raccolta) return; const d = +$("iProva").value; if (!(d >= 3 && d <= 20)) return avvisa("Scrivi una distanza tra 3 e 20 mm.");
+  avvisa(""); rifOggi = null; ricomincia(); distanza = { d, sede: $("iSede").value, t0: tOra, c: { t: [], mv: [] } }; $("bProva").disabled = true; };
+$("bViaProve").onclick = () => { if (prove.length && confirm("Cancello tutte le prove?")) { prove = []; mostraProve(); } };
+$("bCopia").onclick = async () => { const t = ["sede\tdistanza_mm\trespiro_mV\trumore_mV\trapporto\tmax_dallo_zero_mV\tallungamento_pct\tprofondo_mV\tesito", ...prove.map(p => [p.sede, p.d, num(p.mV, 2), num(p.rumore, 3), num(p.rapporto, 1), num(p.max, 1), num(p.allungamento, 2), num(p.profondo, 1), p.esito].join("\t"))].join("\n");
+  try { await navigator.clipboard.writeText(t); $("bCopia").textContent = "Copiata"; setTimeout(() => $("bCopia").textContent = "Copia tabella", 1500); } catch { avvisa("Copia non riuscita: seleziona la tabella e copiala a mano."); } };
+function avanzaDistanza() {
+  if (!distanza) return; const x = distanza, fine = testo => { distanza = null; $("bProva").disabled = false; $("sProva").className = "stato"; $("sProva").textContent = testo; };
+  if (!chiudi) return fine("Prova interrotta: collegamento perso"); if (x.t0 == null) x.t0 = tOra; const p = tOra - x.t0;
+  if (p < 60) { $("sProva").className = "stato att"; $("sProva").textContent = p < 40 ? `Respira tranquillo, fermo: ${Math.ceil(40 - p)} s` : `Ora due respiri profondi: ${Math.ceil(60 - p)} s`; return; }
+  const g = giudica(x.c, cal.zero, ril.respiri, x.t0); fine("Prova finita"); if (!g) return avvisa("Ho riconosciuto meno di 3 respiri tranquilli: segnale troppo debole o movimenti. La prova non è stata aggiunta.");
+  prove = prove.filter(q => !(q.d === x.d && q.sede === x.sede)); prove.push({ sede: x.sede, d: x.d, ...g }); prove.sort((a, b) => a.d - b.d || a.sede.localeCompare(b.sede)); mostraProve();
+}
+function mostraCal() {
+  $("iFascia").textContent = `(${nomeFascia})`; $("sZero").className = "stato " + (cal.metodo ? "ok" : "err"); $("iD0").value = cal.d0;
+  $("sZero").textContent = cal.metodo ? `${it(cal.zero, 2)} mV (${cal.metodo}), ${data(cal.quando)}` : "Da impostare: per ora uso 1650 mV, valore teorico, e le ampiezze non sono precise";
+}
+
+// ---------- Controllo della tensione ----------
+let tens = null, tensione = null;             // tensione: ultimo controllo riuscito, finisce nella seduta
+const quantile = (v, p) => { const o = [...v].sort((a, b) => a - b); return o[Math.min(o.length - 1, p * o.length | 0)]; };
+function tensioneChiudi() { tens = null; $("tensione").hidden = true; $("bTens").hidden = false; }
+$("bTChiudi").onclick = tensioneChiudi;
+$("bTens").onclick = () => { if (!chiudi) return avvisa("Collega prima la fascia."); if (!cal.metodo && !simulata()) return avvisa("Imposta prima lo zero del sensore, in Impostazioni: senza, la distanza non è attendibile."); avvisa(""); tens = { passo: 1 }; $("tensione").hidden = false; $("bTens").hidden = true;
+  const m = $("misuratore"), P = d => 100 * (d / cal.d0 - 0.9) / 1.1; m.firstElementChild.style.left = P(cal.d0 * 1.04) + "%"; m.firstElementChild.style.right = 100 - P(cal.d0 * 1.5) + "%"; };
+$("bTAvanti").onclick = () => { if (!tens) return; if (tens.passo === 1) { tens = { passo: 2, t0: tOra, riposo: tens.riposo, v: [] }; } else if (tens.passo === 3) tensioneChiudi(); };
+function avanzaTensione() {
+  if (!tens) return; if (!chiudi) return tensioneChiudi(); if (ultimiMv.length < 300) { $("tValore").textContent = "Aspetto il segnale…"; return; }
+  const mm = ultimiMv.map(x => distanzaMm(x, cal)), rip = quantile(mm, 0.1), ora = mm[mm.length - 1], lo = cal.d0 * 1.04, hi = cal.d0 * 1.5, b = $("misuratore").lastElementChild, st = (c, t) => { $("tValore").className = "stato " + c; $("tValore").textContent = t; };
+  b.style.left = Math.max(0, Math.min(100, 100 * ((tens.passo === 1 ? rip : ora) / cal.d0 - 0.9) / 1.1)) + "%";
+  if (tens.passo === 1) { tens.riposo = rip; $("bTAvanti").hidden = false; $("bTAvanti").textContent = "Ora un respiro profondo"; $("bTAvanti").disabled = !(rip >= lo && rip <= hi);
+    $("tTesto").textContent = "1. Chiedi un respiro normale e regola la fascia finché la barra scura è nella zona verde. A destra è più stretta. Il valore si aggiorna in pochi secondi.";
+    st(rip < lo ? "att" : rip > hi ? "att" : "ok", `${it(rip, 1)} mm a fine espirazione: ` + (rip < lo ? "lenta, stringi un po'" : rip > hi ? "troppo stretta, allenta un po'" : "va bene")); }
+  else if (tens.passo === 2) { const p = tOra - tens.t0; tens.v.push(ora); $("tTesto").textContent = "2. Un'inspirazione profonda, poi espira del tutto."; $("bTAvanti").hidden = true; st("att", `${Math.max(0, Math.ceil(15 - p))} s`);
+    if (p >= 15) { const max = quantile(tens.v, 0.99), min = quantile(tens.v, 0.01), so = K_TEORICA * campo(max), vicino = cal.k * campo(min) > 700; tens.passo = 3; $("bTAvanti").hidden = false; $("bTAvanti").disabled = false; $("bTAvanti").textContent = "Fatto"; $("tTesto").textContent = "Controllo finito.";
+      if (max / tens.riposo < 1.03) st("att", "Non ho visto un respiro profondo: chiudi e ripeti."); else if (so < 40) st("att", `Nel respiro profondo il magnete arriva a ${it(max, 1)} mm: segnale troppo debole, allenta un po' e ripeti.`); else if (vicino) st("att", "Nell'espirazione profonda il magnete è troppo vicino: stringi un po' e ripeti.");
+      else { tensione = { riposo_mm: tens.riposo, profondo_mm: max, quando: new Date().toISOString() }; st("ok", `Va bene: ${it(tens.riposo, 1)} mm a riposo, ${it(max, 1)} mm nel respiro profondo.`); } } }
+}
+
+// ---------- Programmi e obiettivi ----------
+let modo = "monitor"; const bio = { durata: 20, fr: 70, amp: 100, rapportoSi: false, rapporto: 1.5, indice: false, tolleranza: 15, fonte: "baseline", ...ricordo("respiro.bio", {}) };
+const SPIEGA = { monitor: "Registrazione libera, anche durante massaggi e altri lavori. {L'assestamento fissa il riferimento di oggi.}",
+  baseline: "{1 minuto di assestamento, poi }3 minuti di respiro spontaneo, poi si ferma da solo. Se i respiri puliti sono pochi, continua fino a 3 minuti in più.",
+  minmax: "{1 minuto di respiro tranquillo, poi }3 respiri lenti: inspirare al massimo ed espirare del tutto. Si ferma da solo.",
+  biofeedback: "{1 minuto di assestamento, }[2 minuti di respiro libero, ]training in tre scaglioni, 2 di respiro libero. Si ferma da solo." };
+function spiega() { const t = SPIEGA[modo].replace(/\{(.*?)\}/, assestaOra === false ? "" : "$1").replace(/\[(.*?)\]/, liberoSi ? "$1" : "").trim(); $("nModo").textContent = t[0].toUpperCase() + t.slice(1); if (modo === "biofeedback" && !reg) mostraBio(); }
+$("iAssesta").onchange = () => { assestaMano = $("iAssesta").checked; sincronizza(); };
+function scegliModo(m) { if (reg) return; modo = m; for (const b of document.querySelectorAll("[data-modo]")) b.setAttribute("aria-pressed", b.dataset.modo === m); spiega(); $("sBio").hidden = m !== "biofeedback"; if (m === "biofeedback") mostraBio(); }
+for (const b of document.querySelectorAll("[data-modo]")) b.onclick = () => reg ? avvisa("Premi prima Stop.") : scegliModo(b.dataset.modo);
+const baseFr = () => { const b = ultimaBaseline(); return bio.fonte === "baseline" && b ? b.baseline : null; };
+function mostraBio() {
+  const ub = ultimaBaseline(), b = baseFr(), rapB = b ? b.tE / b.tI : null, minFr = b ? Math.min(100, Math.max(30, Math.ceil(100 * FR_MIN / b.fr))) : 30;
+  $("iDurata").value = bio.durata; $("oDurata").textContent = bio.durata + " min"; $("nDurata").textContent = (assestaOra === false ? "" : "1 assestamento + ") + (liberoSi ? "2 libero + " : "") + `${bio.durata - 2 - (assestaOra === false ? 0 : 1) - (liberoSi ? 2 : 0)} training + 2 libero`;
+  $("iLibero").checked = liberoSi; $("nLibero").textContent = liberoSi ? "Si possono saltare anche mentre sono in corso." : "Si passa subito al training. Manca il confronto prima e dopo.";
+  $("iFr").min = minFr; if (bio.fr < minFr) bio.fr = minFr; $("iFr").value = bio.fr; $("oFr").textContent = `${bio.fr}%` + (b ? ` = ${it(b.fr * bio.fr / 100, 1)} atti/min` : "") + (bio.fr === 100 ? ", non allenata" : "");
+  const z = $("zonaFr").firstElementChild; $("zonaFr").hidden = !b; $("bSei").disabled = !b || b.fr <= 6; if (b) { const P = f => Math.max(0, Math.min(100, 100 * (100 * f / b.fr - minFr) / Math.max(1, 100 - minFr))); z.style.left = P(FR_MIN) + "%"; z.style.right = 100 - P(6.5) + "%"; }
+  $("iFonte").options[0].disabled = !ub; $("iFonte").options[1].text = liberoSi ? "2 minuti liberi di oggi" : "riferimento di oggi"; $("iFonte").value = b ? "baseline" : "oggi";
+  $("nBioFr").textContent = b ? `Baseline ${it(b.fr, 1)} atti/min del ${data(ub.inizio)}. In verde la zona 4,5–6,5; 6 atti/min sono il ${it(600 / b.fr, 0)}%.` : (ub ? "" : cliente ? "Nessuna baseline salvata. " : "") + "La percentuale si applica alla frequenza " + (liberoSi ? "dei 2 minuti liberi iniziali" : "del riferimento di oggi o, se manca, dei primi respiri") + ", mai sotto 4,5 atti/min.";
+  const mm = cliente && cliente.sedute.find(s => s.minmax && !s.simulata); $("iAmp").value = bio.amp; $("oAmp").textContent = `${bio.amp}%` + (bio.amp === 100 ? ", non allenata" : "");
+  $("nBioAmp").textContent = (liberoSi ? "Rispetto ai 2 minuti liberi di oggi." : "Rispetto al riferimento di oggi o, se manca, ai primi respiri.") + (mm ? ` Nel test ha raggiunto il ${it(100 * mm.minmax.max / mm.minmax.tipica, 0)}% del suo respiro tipico.` : "");
+  $("iRapSi").checked = bio.rapportoSi; $("iRap").value = bio.rapporto; $("iRap").disabled = !bio.rapportoSi; $("oRap").textContent = bio.rapportoSi ? `1 : ${it(bio.rapporto, 1)}` : "non allenato"; $("nBioRap").textContent = rapB ? `Il suo: 1 : ${it(rapB, 1)}` : "";
+  const p = bio.fr * bio.amp / 100; $("iIndice").checked = bio.indice; $("nIndice").textContent = `Con questi obiettivi: ${bio.fr}% × ${bio.amp}% = ${it(p, 0)}%` + (p > 100 ? ", oltre il massimo consigliato: rischio di iperventilazione. Puoi procedere lo stesso." : ". Massimo consigliato 100%. È un indice approssimativo, non un volume d'aria."); $("iTol").value = bio.tolleranza;
+  ricorda("respiro.bio", bio);
+}
+for (const [id, k] of [["iDurata", "durata"], ["iFr", "fr"], ["iAmp", "amp"], ["iRap", "rapporto"]]) $(id).oninput = () => { bio[k] = +$(id).value; mostraBio(); };
+$("iTol").onchange = () => { bio.tolleranza = +$("iTol").value; mostraBio(); }; $("iFonte").onchange = () => { bio.fonte = $("iFonte").value; mostraBio(); }; $("iRapSi").onchange = () => { bio.rapportoSi = $("iRapSi").checked; mostraBio(); }; $("iIndice").onchange = () => { bio.indice = $("iIndice").checked; mostraBio(); };
+$("bSei").onclick = () => { bio.fr = Math.min(100, Math.round(600 / baseFr().fr)); mostraBio(); }; for (const b of document.querySelectorAll("[data-rap]")) b.onclick = () => { bio.rapportoSi = true; bio.rapporto = +b.dataset.rap; mostraBio(); };
+$("iLibero").onchange = () => { liberoSi = $("iLibero").checked; spiega(); };
+$("bSalta").onclick = () => { if (reg && !(reg.prot.fase === "prima" && tOra - reg.prot.tFase < 2)) reg.prot.salta(); };   // 2 s: un doppio tocco non salta due fasi
+ $("bMeno").onclick = () => { if (reg) fasi(reg.prot.sposta(-1, tOra)); }; $("bPiu").onclick = () => { if (reg) fasi(reg.prot.sposta(1, tOra)); }; $("bAggancia").onclick = () => { guidaAttesa = tOra; };
+
+// ---------- Registrazione, con copia di sicurezza nel browser ogni 3 secondi ----------
+const db = new Promise((ok, no) => { const r = indexedDB.open("respiro", 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore("blocchi", { autoIncrement: true }); r.result.createObjectStore("sessione"); };
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+db.catch(() => { });
+async function tx(modo, f) { const d = await db; return new Promise((ok, no) => { const t = d.transaction(["blocchi", "sessione"], modo), r = f(t.objectStore("blocchi"), t.objectStore("sessione")); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => no(t.error); }); }
+let ultima = null, errCopia = false, avviando = false, fermando = false;
+const statoProt = p => { const { resp, ...x } = p; return JSON.parse(JSON.stringify(x)); };   // i respiri sono gia' salvati a parte
+async function salvaBlocco() {
+  if (!reg || reg.occupato) return; const r = reg; r.occupato = true; const a = r.salvati, b = { c: r.c.t.length, e: r.eventi.length, r: r.respiri.length }, punto = { t0: r.t0, t: tOra, ultimoMs, avvio, off: oro.off, muro: oro.muro, prot: statoProt(r.prot) };
+  try { await tx("readwrite", (bl, s) => { s.put({ meta: r.meta, aperta: true, punto }, "corrente"); bl.add({ t: r.c.t.slice(a.c, b.c), mv: r.c.mv.slice(a.c, b.c), u: r.c.u.slice(a.c, b.c), eventi: r.eventi.slice(a.e, b.e), respiri: r.respiri.slice(a.r, b.r) }); }); r.salvati = b; errCopia = false; }
+  catch { errCopia = true; } r.occupato = false;
+}
+async function nuovoNumero(c) {               // i numeri non si riusano, nemmeno dopo un'eliminazione
+  const f = cartellaDi(c.codice) + "/scheda.json", s = await leggiJson(f, { ultimaSeduta: 0 }), nomi = await arc.disco.elenca(cartellaDi(c.codice) + "/sedute"), n = Math.max(s.ultimaSeduta || 0, ...nomi.map(x => parseInt(x, 10) || 0)) + 1;
+  s.ultimaSeduta = n; s.preferenze = { posizione: $("iPos").value.trim(), postura: $("iPostura").value, bio: { ...bio } }; await arc.disco.scrivi(f, JSON.stringify(s, null, 1)); c.scheda = s; return n;
+}
+async function avviaReg() {
+  if (avviando) return; if (tOra == null || !chiudi) return avvisa("Collega prima la fascia.");
+  if (raccolta || distanza) return avvisa("Aspetta la fine della misura.");
+  if (ultima && !ultima.archiviata && !ultima.scaricata && !confirm("La registrazione precedente non è stata salvata. La sostituisco?")) return;
+  if (modo === "biofeedback" && bio.fr === 100 && bio.amp === 100 && !bio.rapportoSi) return avvisa("Scegli almeno un obiettivo: frequenza, ampiezza o rapporto.");
+  if (!cal.metodo && !simulata() && !confirm("Lo zero del sensore non è impostato su questo dispositivo: le ampiezze non saranno precise. Si imposta una volta sola in Impostazioni. Continuo lo stesso?")) return;
+  avviando = true; sincronizza(); preparaAudio();
+  try {
+    let numero = null; if (cliente) try { numero = await nuovoNumero(cliente); } catch (e) { return avvisa("Non riesco a scrivere nell'archivio, quindi non avvio la registrazione: " + e.message); }
+    const ora = new Date(), b = baseFr(), sv = statistica(ril.respiri, tOra - 60, tOra), cfg = { tipo: modo, durata: 0, assesta: assestaOra, rif: assestaOra ? null : rifOggi, vivo: sv.n >= 4 ? { amp: sv.amp, fr: sv.fr, tI: sv.tI, tE: sv.tE, n: sv.n, min: sv.min } : null }; if (modo === "biofeedback") Object.assign(cfg, { libero: liberoSi, durata: bio.durata, fr: bio.fr, amp: bio.amp, rapporto: bio.rapportoSi ? bio.rapporto : null, tolleranza: bio.tolleranza, indice: bio.indice, fonte: b ? "baseline" : "oggi", baseline: b ? { fr: b.fr, tI: b.tI, tE: b.tE } : null });
+    const meta = { codice: cliente ? cliente.codice : "senza-codice", seduta: numero == null ? "" : numero, tipo: modo, inizio: ora.toISOString(), dispositivo: fonte, canali: "addome", frequenza_Hz: FC, zero_mV: num(cal.zero, 2), sensibilita_mV_G: num(cal.k, 4), metodo_zero: cal.metodo || "non tarato", soglie_avvisi: riassuntoAvvisi(), riferimento_au: "non misurato", batteria_inizio_mV: bat && bat.mV ? bat.mV : "non misurata",
+      posizione: cliente ? $("iPos").value.trim() : "", postura: cliente ? $("iPostura").value : "", distanza_riposo_mm: tensione ? num(tensione.riposo_mm, 2) : "non misurata" };
+    try { await tx("readwrite", (b, s) => { b.clear(); s.put({ meta, aperta: true }, "corrente"); }); } catch { errCopia = true; }
+    if (!chiudi) return avvisa("La fascia si è scollegata: riprova.");
+    mettiRif(cfg.rif); assestaMano = null; avvisa(""); $("fine").hidden = true; $("recupero").hidden = true; $("tab").replaceChildren(); guida.libera(); guidaAttesa = null; ultimoIndice = -Infinity; tensioneChiudi();
+    reg = { meta, t0: tOra, c: { t: [], mv: [], u: [] }, eventi: [], respiri: [], salvati: { c: 0, e: 0, r: 0 }, prot: new Protocollo(cfg), tensione, simulata: simulata() }; ultima = null; tensione = null; regAttiva();
+  } finally { avviando = false; }
+}
+function regAttiva() { $("bReg").disabled = false; $("bReg").textContent = "Stop"; $("bReg").className = "stop"; $("bEvento").disabled = false; for (const x of $("sPrepara").querySelectorAll("input,select,button")) x.disabled = true; for (const x of $("sBio").querySelectorAll("input,select,button")) x.disabled = true; if (reg.prot.cfg.tipo !== "monitor") $("onda").scrollIntoView({ block: "start", behavior: "smooth" }); }
+async function fermaReg(daSolo) {
+  if (fermando) return; if (rec && chiudi && bt && !bt.riprovo) return daSolo || avvisa("Sto recuperando i dati conservati dal XIAO: aspetta che finisca, poi premi Stop.");
+  const p = reg.prot; if (!daSolo) { if (bt && bt.riprovo && !confirm("La fascia non è collegata: i dati ancora nella sua memoria andrebbero persi. Fermo lo stesso?")) return;
+    if (p.cfg.tipo !== "monitor" && !p.finito && !confirm("Il programma non è finito. Fermo lo stesso?")) return; }
+  if (!reg || fermando) return; fermando = true;
+  rec = null; $("anima").hidden = true; const r = reg; while (r.occupato) await new Promise(k => setTimeout(k, 20)); await salvaBlocco(); r.finale = tOra; reg = null; ultima = r; fermando = false; guida.libera(); guidaAttesa = null;
+  $("bReg").textContent = "Start"; $("bReg").className = "pr"; $("bReg").disabled = !chiudi; $("bEvento").disabled = true; for (const x of [...$("sPrepara").querySelectorAll("input,select,button"), ...$("sBio").querySelectorAll("input,select,button")]) x.disabled = false; liberoSi = true; if (modo === "biofeedback") spiega();
+  await concludi(r);
+}
+async function concludi(r) {                  // riepilogo a schermo, archivio, copia di sicurezza chiusa
+  const t = r.finale, e = r.prot.riepilogo(t), rif = r.prot.rif; r.meta.riferimento_au = rif ? num(rif.amp, 3) : "non misurato";
+  r.seduta = { numero: r.meta.seduta || null, codice: r.meta.codice, tipo: r.meta.tipo, inizio: r.meta.inizio, durata: Math.max(0, t - r.t0), simulata: !!r.simulata, canali: ["addome"], posizione: r.meta.posizione, postura: r.meta.postura, tensione: r.tensione || null, assestato: r.prot.fase !== "assestamento", rifOggi: rif ? { ...rif, zero: cal.zero } : null, ...e, note: "" };
+  if (r.seduta.assestato) oggi.set(chiaveOggi(r.meta.codice, r.simulata, new Date(r.meta.inizio)), { rif: r.seduta.rifOggi });
+  $("fTitolo").textContent = r.meta.seduta ? `Seduta ${r.meta.seduta} finita` : "Registrazione finita"; $("fRiepilogo").replaceChildren(...riepilogo(r.seduta)); $("fNote").value = ""; $("fine").hidden = false; $("fNoteBox").hidden = !r.meta.seduta;
+  if (document.body.classList.contains("monitor") && manuale) { manuale = false; if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); adatta(); }
+  if (vista0 === "monitor") $("fine").scrollIntoView({ block: "start" });
+  if (r.meta.seduta) await archiviaUltima(); else dove();
+  if (!r.archiviata && !IOS && !r.meta.seduta) await scaricaGrezzo();
+  if (r.archiviata || r.scaricata) await chiudiCopia(r);
+}
+async function chiudiCopia(r) { try { await tx("readwrite", (b, s) => { s.put({ meta: r.meta, aperta: false }, "corrente"); }); } catch { } }
+async function archiviaUltima() {
+  const r = ultima; if (!r || r.archiviata || !r.meta.seduta) return; if (!arc || !(r.meta.codice in arc.reg.clienti)) return dove();
+  const d = new Date(r.meta.inizio), cartella = `${cartellaDi(r.meta.codice)}/sedute/${String(r.meta.seduta).padStart(3, "0")}_${d.getFullYear()}-${dueCifre(d.getMonth() + 1)}-${dueCifre(d.getDate())}`, file = { tracciato: nomeFile(r.meta, "tracciato"), respiri: nomeFile(r.meta, "respiri") };
+  try { await arc.disco.scrivi(`${cartella}/${file.tracciato}`, csvGrezzo(r.meta, r.c, r.eventi)); await arc.disco.scrivi(`${cartella}/${file.respiri}`, csvRespiri(r.respiri));
+    r.seduta = { ...r.seduta, file, cartella }; await scriviSeduta(r.seduta); r.archiviata = true; await chiudiCopia(r); if (cliente && cliente.codice === r.meta.codice) { cliente.sedute = [r.seduta, ...cliente.sedute.filter(s => s.numero !== r.seduta.numero)]; if (modo === "biofeedback") mostraBio(); } }
+  catch (e) { avvisa("Seduta non salvata nell'archivio: " + e.message + ". Premi Salva la registrazione per non perderla."); } dove();
+}
+function dove() { const r = ultima; if (!r) return; $("fDove").textContent = r.archiviata ? (arc.disco.interno ? "Conservata nella memoria di questo browser. Per averla come file premi Salva la registrazione." : `Salvata in ${arc.disco.dove}, ${r.seduta.cartella}.`) : r.meta.seduta ? "Non ancora nell'archivio." + (arc ? "" : " Aprilo e la salvo subito.") : r.scaricata ? "Scaricata." : "Non è legata a un cliente: premi Salva la registrazione per conservarla."; $("bGrezzo").textContent = r.archiviata && !arc.disco.interno ? "Scarica anche una copia" : "Salva la registrazione"; }
+const nomeFile = (m, coda) => { const d = new Date(m.inizio); return `respiro_${m.codice}${m.seduta ? "_s" + String(m.seduta).padStart(3, "0") : ""}_${d.getFullYear()}-${dueCifre(d.getMonth() + 1)}-${dueCifre(d.getDate())}_${dueCifre(d.getHours())}${dueCifre(d.getMinutes())}_${coda}.csv`; };
+async function scarica(nome, testo) {
+  if (IOS && navigator.canShare) {            // su iPhone il download spesso non parte: si passa da Condividi, Salva su File
+    const f = new File([testo], nome, { type: "text/csv" });
+    if (navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return true; } catch (e) { if (e.name === "AbortError") return false; } }
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([testo], { type: "text/csv;charset=utf-8" })); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true; }
+async function scaricaGrezzo() { const u = ultima; if (u && await scarica(nomeFile(u.meta, "tracciato"), csvGrezzo(u.meta, u.c, u.eventi))) { u.scaricata = true; await chiudiCopia(u); dove(); } }
+$("bGrezzo").onclick = scaricaGrezzo; $("bRespiri").onclick = () => ultima && scarica(nomeFile(ultima.meta, "respiri"), csvRespiri(ultima.respiri));
+$("bReg").onclick = () => reg ? fermaReg() : avviaReg(); $("bChiudiFine").onclick = () => { $("fine").hidden = true; };
+$("fNote").onchange = async () => { const r = ultima; if (!r) return; r.seduta.note = $("fNote").value; if (r.archiviata) try { await scriviSeduta(r.seduta); } catch (e) { avvisa("Note non salvate: " + e.message); } };
+const segna = () => { if (!reg) return; evento($("iEvento").value.trim() || "evento"); };
+$("bEvento").onclick = segna; $("iEvento").onkeydown = e => { if (e.key === "Enter") segna(); };
+setInterval(salvaBlocco, 3000);
+addEventListener("beforeunload", e => { if (reg || (ultima && !ultima.archiviata && !ultima.scaricata)) e.preventDefault(); });
+(async () => { try { const s = await tx("readonly", (b, s) => s.get("corrente")); if (s && s.aperta && !reg) { $("recupero").hidden = false; $("bRiprendi").hidden = !(s.punto && s.punto.prot && s.punto.avvio && s.punto.ultimoMs != null); $("recuperoTesto").textContent = `La registrazione ${s.meta.codice}${s.meta.seduta ? ", seduta " + s.meta.seduta + "," : ""} del ${data(s.meta.inizio)} si è interrotta prima del salvataggio.` + ($("bRiprendi").hidden ? "" : " Se il XIAO è rimasto acceso, puoi riprenderla: i dati mancanti sono nella sua memoria."); } } catch { } })();
+async function caricaCopia() {
+  const s = await tx("readonly", (b, s) => s.get("corrente")), bl = await tx("readonly", b => b.getAll()), c = { t: [], mv: [], u: [] }, eventi = [], respiri = [];
+  for (const b of bl) { for (const k of ["t", "mv", "u"]) for (const x of b[k]) c[k].push(x); eventi.push(...b.eventi); respiri.push(...b.respiri); }
+  const p = s.punto || { t0: 0, t: c.t[c.t.length - 1] || 0 }, prot = Object.assign(new Protocollo({ tipo: s.meta.tipo || "monitor" }), p.prot); prot.resp = respiri.map(r => ({ ...r, inizio: r.inizio + p.t0, picco: r.picco + p.t0, fine: r.fine + p.t0 }));
+  return { meta: s.meta, punto: p, simulata: s.meta.dispositivo === "dati simulati", r: { meta: s.meta, t0: p.t0, c, eventi, respiri, prot, simulata: s.meta.dispositivo === "dati simulati", salvati: { c: c.t.length, e: eventi.length, r: respiri.length } } };
+}
+$("bRecupera").onclick = async () => { if (reg) return; const { r, punto } = await caricaCopia(); if (!r.c.t.length) { $("recupero").hidden = true; await tx("readwrite", (b, s) => { b.clear(); s.delete("corrente"); }); return avvisa("La registrazione interrotta era vuota."); }
+  r.meta.nota = "recuperata dopo una chiusura improvvisa"; r.finale = punto.t; ultima = r; $("recupero").hidden = true; cliente = null; $("mNome").textContent = r.meta.codice; scegliModo("monitor"); vai("monitor"); await concludi(r); };
+$("bRiprendi").onclick = async () => {        // si riparte dall'ultima misura salvata: il resto lo ha il XIAO
+  if (chiudi || reg) return avvisa("Prima premi Scollega, poi riprendi la registrazione.");
+  const { meta, punto: p, r } = await caricaCopia(); if (arc && meta.codice in arc.reg.clienti) await apriCliente(meta.codice);
+  oro = new Orologio(); oro.off = p.off; oro.ult = tOra = p.t; oro.muro = p.muro; ultimoMs = p.ultimoMs; avvio = p.avvio; rifOggi = r.prot.rif; ricomincia(); liberoSi = r.prot.cfg.libero !== false; scegliModo(meta.tipo); reg = r;
+  ril.respiri = [...r.prot.resp]; if (r.prot.fase === "training") guidaAttesa = tOra; evento("pagina riaperta");
+  $("mNome").textContent = cliente ? nomeDi(cliente) : meta.codice; $("campiSeduta").hidden = true; $("fine").hidden = true; vai("monitor"); regAttiva(); mostraAvvisi(); $("recupero").hidden = true; avvisa("Registrazione ripresa. Ora premi Collega la fascia."); };
+$("bButta").onclick = async () => { if (!confirm("Elimino la registrazione interrotta?")) return; await tx("readwrite", (b, s) => { b.clear(); s.delete("corrente"); }); $("recupero").hidden = true; };
+
+// ---------- Schermo ----------
+function mostraRespiro(r) {
+  const tr = document.createElement("tr"); if (!r.valido) tr.style.opacity = .5;
+  for (const x of [it(reg ? r.fine - reg.t0 : r.fine, 1), r.valido ? it(r.fr, 1) : "escluso", it(r.amp, 1), it(r.tI, 1), it(r.tE, 1)]) tr.append(el("td", x));
+  $("tab").prepend(tr); while ($("tab").children.length > 8) $("tab").lastChild.remove();
+}
+function mostraFase() {
+  const p = reg && reg.prot, si = !!(p && p.fase && !p.finito); $("barraFase").hidden = !si; const tr = si && p.fase === "training"; $("legenda").hidden = !tr; if (!si) return;
+  const r = p.restano(tOra), dt = tOra - p.tFase; $("fNomeFase").textContent = NOMI_FASE[p.fase][0] + (tr ? ` ${p.st} di 3` : "") + (r ? " " + minuti(Math.max(0, Math.ceil(r[0]))) : "");
+  let t = ""; const respiri = p.resp.filter(x => x.valido && x.inizio >= p.tFase).length;
+  if (p.fase === "assestamento" && (r[0] < 0 || p.saltato)) t = "ancora qualche respiro per il riferimento"; else if (p.fase === "baseline") t = r[0] < 0 ? "ancora un po': servono 2 minuti di respiro pulito" : `${respiri} respiri`; else if (p.fase === "prima") t = p.liberoSaltato ? "ancora qualche respiro per il riferimento" : r[0] < 0 ? "ancora qualche respiro" : "senza mani né guida"; else if (p.fase === "dopo") t = "senza mani né guida";
+  else if (p.fase === "profondi") { const min = p.rif ? 1.3 * p.rif.amp : 0; t = `inspira al massimo, espira del tutto: ${Math.min(3, p.resp.filter(x => x.inizio >= p.tFase - 1 && x.tB >= 1.2 && x.amp >= min).length)} di 3`; } else if (p.fase === "libera") t = p.saltato && !p.rif ? "senza riferimento di oggi" : "";
+  else if (tr) { const b = p.bersaglio(), c = p.cfg; t = [`${it(b.fr, 1)} atti/min (${it(b.pFr, 0)}%)`, c.amp !== 100 ? `ampiezza ${it(b.pAmp, 0)}%` : "", c.rapporto ? `insp : esp 1 : ${it(b.rap, 1)}` : "", `in zona ${p.zona.filter(Boolean).length} di ${p.zona.length}`].filter(Boolean).join(" · "); }
+  $("fTesto").textContent = t; $("bSalta").hidden = !(p.fase === "assestamento" && !p.saltato || p.fase === "prima" && !p.liberoSaltato && dt >= 2); $("bSalta").textContent = p.fase === "prima" ? "Vai al training" : "Salta"; $("bMeno").hidden = $("bPiu").hidden = $("bAggancia").hidden = !tr; $("bMeno").disabled = p.st <= 1; $("bPiu").disabled = p.st >= 3;
+  $("avanzamento").hidden = !r; if (r) $("avanzamento").firstElementChild.style.width = Math.max(0, Math.min(100, 100 * dt / r[1])) + "%";
+}
+setInterval(() => { sincronizza();
+  const muto = chiudi && performance.now() / 1000 - ultimoArrivo > 1.5, r = tOra == null ? null : ril.riassunto(tOra);
+  const fermo = !r || r.fermo || muto || erroreSensore || !chiudi, pronti = !fermo && r.k >= MIN_RESPIRI, conta = `servono ${MIN_RESPIRI} respiri: ${r && chiudi ? r.k : 0} di ${MIN_RESPIRI}`;
+  $("vFr").textContent = pronti ? it(r.fr, 1) : "–"; $("nFr").textContent = r && r.fermo && chiudi ? "nessun respiro riconosciuto da oltre 10 s" : pronti ? "media ultimi 5 respiri" : conta;
+  $("vAmp").textContent = pronti ? it(r.amp, 1) : "–"; $("nAmp").textContent = !pronti ? "media ultimi 5 respiri" : rifOggi ? `${it(100 * r.amp / rifOggi.amp, 0)}% del riferimento di oggi` : "media ultimi 5 respiri";
+  $("vTi").textContent = pronti ? `${it(r.tI, 1)} / ${it(r.tE, 1)}` : "–"; $("nN").textContent = `media ultimi 5 respiri; ${r ? r.n : 0} contati`;
+  $("cFr").textContent = $("vFr").textContent; $("cnFr").textContent = pronti ? "" : $("nFr").textContent; $("cAmp").textContent = $("vAmp").textContent; $("cIe").textContent = $("vTi").textContent;
+  const mIn = reg ? !!reg.prot.cfg.indice : modo === "biofeedback" && bio.indice, ind = reg && pronti ? reg.prot.indice(r) : NaN; $("tIndice").hidden = $("cIndBox").hidden = !mIn; if (mIn) { $("vInd").textContent = $("cInd").textContent = it(ind, 0); $("nInd").className = "stato " + (ind > 110 ? "err" : ind > 100 ? "att" : isFinite(ind) ? "ok" : ""); $("nInd").textContent = ind > 100 ? "oltre il massimo consigliato" : isFinite(ind) ? "entro il massimo consigliato" : "si calcola durante il training"; }
+  $("nMem").textContent = !chiudi || !bt || !bt.voluto ? "" : !comandi ? "Se esci dalla pagina i dati si interrompono: per conservarli serve il programma versione 5 sul XIAO." : memoria > 600 ? `Se esci dalla pagina, il XIAO conserva fino a ${Math.round(memoria / 3600)} ore di misure e le restituisce al ritorno.` : `Se esci dalla pagina, il XIAO conserva solo ${Math.round(memoria / 60)} minuti. In Arduino scegli Strumenti > PSRAM > OPI PSRAM e ricarica il programma.`;
+  controllaStoria(); if (bt && chiudi && fonte !== "USB" && bt.voluto && !bt.riprovo && performance.now() / 1000 - ultimoArrivo > 6) { try { bt.disp.gatt.disconnect(); } catch { } riconnetti(bt); }   // collegato solo di nome
+  if (allarme && !(allarme.apnea && avv.apnea) && performance.now() > allarme.fino) allarme = null;
+  $("sAvviso").hidden = !allarme; $("onda").classList.toggle("allarme", !!allarme); if (allarme) { const x = allarme.apnea && avv.apnea ? `apnea: ${it(tOra - avv.apnea.da, 0)} s` : allarme.testo; if ($("sAvviso").textContent !== x) $("sAvviso").textContent = x; }
+  if (chiudi) { if (bt && bt.riprovo) stato("err", "Collegamento perso, riprovo…"); else if (rec) stato("att", `Recupero i dati conservati dal XIAO: ${Math.min(99, Math.round(100 * (ultimoMs - rec.da) / (rec.a - rec.da)))}%`); else if (muto) stato("err", "Nessun dato in arrivo"); else if (erroreSensore) stato("err", "Il sensore non risponde: controlla i fili dell'ADS1115");
+    else { const q = persi / Math.max(1, persi + ricevuti); stato(q > 0.02 ? "att" : "ok", `Collegata: ${fonte}` + (q > 0.02 ? `, persi ${it(100 * q, 0)}% dei dati` : "")); } }
+  let sg = "";                                // solo se il segnale non va bene
+  if (chiudi && ultimiMv.length >= 300 && !muto) { const m = mediana(ultimiMv), o = quantile(ultimiMv.map(x => Math.abs(x - cal.zero)), 0.9);
+    if (m < 100 || m > 3200) sg = `Segnale a ${it(m, 0)} mV: sensore scollegato o filo in corto.`; else if (o < 100) sg = "Segnale debole: il magnete è lontano. Allenta un po' la fascia e fai il controllo tensione."; else if (o > 700) sg = "Magnete troppo vicino al sensore. Stringi un po' la fascia e fai il controllo tensione."; else if (!cal.metodo && !simulata()) sg = "Zero del sensore non impostato su questo dispositivo: apri Impostazioni e scrivilo, basta una volta."; }
+  $("nSegnale").hidden = !sg; $("nSegnale").textContent = sg; $("sTens").className = "stato " + (tensione ? "ok" : ""); $("sTens").textContent = tensione ? `fatto: ${it(tensione.riposo_mm, 1)} mm a riposo` : "facoltativo, prima di Start"; $("sTens").hidden = !!tens || !!reg;
+  avanzaTensione(); avanzaDistanza(); mostraFase(); adatta(); if (reg && reg.prot.finito) fermaReg(true);
+  const st = $("stato").className, prob = !/ ok/.test(st); $("cStato").className = prob ? st : reg ? "stato err" : "stato"; $("cStato").hidden = !prob && !reg;   // in modalita' monitor: solo problemi o registrazione
+  const n = reg ? tOra - reg.t0 : 0; $("cStato").textContent = prob ? $("stato").textContent : reg ? "Registro " + minuti(n) : "";
+  if (reg) { $("sReg").className = "stato " + (errCopia ? "att" : "err"); $("sReg").textContent = `In registrazione ${minuti(n)}, ${reg.respiri.length} respiri` + (errCopia ? ". Copia di sicurezza non riuscita: non chiudere la pagina" : ""); }
+  else { $("sReg").className = "stato"; $("sReg").textContent = !ultima ? "Ferma" : ultima.archiviata ? "Salvata nell'archivio" : ultima.scaricata ? "Salvata" : "Finita, da salvare"; }
+}, 250);
+
+finestra = +ricordo("respiro.finestra", 0);
+if (![5, 10, 15, 30, 60].includes(finestra)) finestra = Math.min(innerWidth, innerHeight) < 600 ? 15 : 60;
+$("iFin").value = finestra;
+$("iFin").onchange = () => { finestra = +$("iFin").value; ricorda("respiro.finestra", finestra); $("iFin").blur(); };
+
+// ---------- Schermo intero: da solo girando il telefono, oppure col pulsante ----------
+let manuale = false;
+function adatta() {
+  const largo = innerWidth > innerHeight, scrive = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);   // la tastiera aperta non e' una rotazione
+  const girato = vista0 === "monitor" && $("fine").hidden && largo && innerHeight <= 500 && matchMedia("(pointer: coarse)").matches && !scrive;
+  document.body.classList.toggle("monitor", manuale || girato); document.body.classList.toggle("ruotato", manuale && !largo);
+  $("bIntero").hidden = girato && !manuale; $("bIntero").textContent = manuale ? "Esci" : "Schermo intero";
+}
+$("bIntero").onclick = async () => {
+  manuale = !manuale; adatta();
+  try {                                      // dove esiste (Android, PC); su iPhone bastano gli stili
+    if (manuale) { await document.documentElement.requestFullscreen(); await screen.orientation.lock("landscape"); }
+    else if (document.fullscreenElement) await document.exitFullscreen();
+  } catch { }
+  adatta();
+};
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) { manuale = false; adatta(); } });
+addEventListener("keydown", e => { if (e.key === "Escape" && manuale) { manuale = false; adatta(); } });
+addEventListener("resize", adatta); addEventListener("orientationchange", () => setTimeout(adatta, 150)); adatta();
+
+// Tempo mostrato: scorre liscio anche se i dati arrivano a gruppi, senza mai superare l'ultima misura.
+let scarto = null;
+function adesso() {
+  const muro = performance.now() / 1000, d = tOra - ultimoArrivo;
+  if (scarto == null || Math.abs(d - scarto) > 0.5) scarto = d; else scarto += (d - scarto) * 0.02;
+  return Math.min(tOra, muro + scarto - 0.06);
+}
+const tela = $("tela"), cx = tela.getContext("2d"); let topo = null, lim = null;
+tela.onpointermove = e => { topo = e.offsetX; }; tela.onpointerleave = () => { topo = null; $("lettura").textContent = ""; };
+function disegna() {
+  requestAnimationFrame(disegna); if (vista0 !== "monitor") return;
+  const w = tela.clientWidth, h = tela.clientHeight, r = devicePixelRatio; if (tela.width !== (w * r | 0) || tela.height !== (h * r | 0)) { tela.width = w * r | 0; tela.height = h * r | 0; }
+  const css = getComputedStyle(document.documentElement), C = n => css.getPropertyValue(n).trim(); cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, w, h); cx.font = "12px system-ui, sans-serif";
+  const segui = reg && reg.prot.fase === "training" && !reg.prot.finito, ora = tOra == null ? 0 : adesso(), F = finestra, fut = segui ? 0.35 * F : 0, sin = ora - F + fut, sx = 40, dx = 12, su = 18, gi = 24, X = t => sx + (t - sin) / F * (w - sx - dx);
+  const val = vista.filter(p => isFinite(p.u) && p.t >= ora - Math.max(F, 30));   // scala su almeno 30 s: con finestre corte non "respira" anche l'asse
+  if (val.length < 2) { cx.fillStyle = C("--testo2"); cx.textAlign = "center"; cx.fillText(chiudi ? "In attesa dei dati" : document.body.classList.contains("monitor") ? "Gira il telefono in verticale per collegare la fascia" : "Collega la fascia per vedere il respiro", w / 2, h / 2); return; }
+  let a = Infinity, b = -Infinity; for (const p of val) { if (p.u < a) a = p.u; if (p.u > b) b = p.u; }
+  const g0 = segui && livello != null; if (g0) { const q = reg.prot.bersaglio(); guida.aggiorna(ora, fut + 1, q); guida.base = guida.base == null || Math.abs(guida.base - livello) > 30 ? livello : guida.base + (livello - guida.base) * 0.01; a = Math.min(a, guida.base); b = Math.max(b, guida.base + q.amp); }
+  const mez = (a + b) / 2, amp = Math.max(2, b - a) * 0.58, mira = [mez - amp, mez + amp];
+  lim = lim && Math.abs(lim[0] - mira[0]) < 60 ? [lim[0] + (mira[0] - lim[0]) * 0.08, lim[1] + (mira[1] - lim[1]) * 0.08] : mira;
+  const Y = u => su + (lim[1] - u) / (lim[1] - lim[0]) * (h - su - gi);
+  const g = lim[1] - lim[0], passo = [0.5, 1, 2, 5, 10, 20, 50].find(p => g / p <= 6) || 50;
+  cx.lineWidth = 1; cx.strokeStyle = C("--linea"); cx.fillStyle = C("--testo2"); cx.textAlign = "right";
+  for (let v = Math.ceil(lim[0] / passo) * passo; v <= lim[1]; v += passo) { cx.beginPath(); cx.moveTo(sx, Y(v)); cx.lineTo(w - dx, Y(v)); cx.stroke(); cx.fillText(it(v, passo < 1 ? 1 : 0), sx - 6, Y(v) + 4); }
+  cx.textAlign = "left"; cx.fillText("a.u., in alto = inspirazione", sx, 11); cx.textAlign = "center";
+  const pt = { 5: 1, 10: 2, 15: 5, 30: 5, 60: 10 }[F]; for (let k = Math.ceil((fut - F) / pt) * pt; k <= fut; k += pt) cx.fillText(k ? (k < 0 ? `−${-k} s` : `+${k} s`) : "ora", Math.min(X(ora + k), w - 16), h - 6);
+  cx.save(); cx.beginPath(); cx.rect(sx, 0, w - sx - dx + 6, h); cx.clip();
+  if (g0) { cx.strokeStyle = C("--guida"); cx.lineWidth = Math.max(12, Math.min(22, h * 0.055)); cx.lineJoin = cx.lineCap = "round"; cx.beginPath(); let su2 = false; for (let t = sin; t <= ora + fut; t += F / 240) { const v = guida.valore(t); if (v == null) { su2 = false; continue; } su2 ? cx.lineTo(X(t), Y(guida.base + v)) : cx.moveTo(X(t), Y(guida.base + v)); su2 = true; } cx.stroke();
+    cx.strokeStyle = C("--testo2"); cx.lineWidth = 1; cx.beginPath(); cx.moveTo(X(ora), su); cx.lineTo(X(ora), h - gi); cx.stroke();
+    if (guidaAttesa != null) { cx.fillStyle = C("--testo2"); cx.textAlign = "center"; cx.fillText("la guida parte dalla prossima espirazione", X(ora + fut / 2), su + 12); } }
+  const righe = [[], [], []];                // scritte vicine: ognuna sulla prima riga libera
+  for (const e of eventiVista) if (e.t > sin) { cx.strokeStyle = cx.fillStyle = C("--testo2"); cx.lineWidth = 1; cx.setLineDash([4, 4]); cx.beginPath(); cx.moveTo(X(e.t), su); cx.lineTo(X(e.t), h - gi); cx.stroke(); cx.setLineDash([]); const dx = X(e.t) > w - 200, l = cx.measureText(" " + e.testo + " ").width, a0 = X(e.t) - (dx ? l : 0), k = Math.max(0, righe.findIndex(r => r.every(([p, q]) => a0 > q || a0 + l < p))); righe[k].push([a0, a0 + l]); cx.textAlign = dx ? "right" : "left"; cx.fillText(" " + e.testo + " ", X(e.t), su + 12 + 14 * k); }
+  cx.strokeStyle = C("--serie"); cx.lineWidth = 2; cx.lineJoin = "round"; cx.beginPath(); let giu = false, prec = null;
+  for (const p of vista) { if (!isFinite(p.u) || (prec != null && p.t - prec > 0.3)) giu = false; if (isFinite(p.u)) { giu ? cx.lineTo(X(p.t), Y(p.u)) : cx.moveTo(X(p.t), Y(p.u)); giu = true; prec = p.t; } } cx.stroke();
+  for (const s of segni) { cx.beginPath(); cx.arc(X(s.t), Y(s.s), 5, 0, 7); cx.fillStyle = s.tipo === "massimo" ? C("--serie") : C("--sup"); cx.fill(); cx.strokeStyle = s.tipo === "massimo" ? C("--sup") : C("--serie"); cx.lineWidth = 2; cx.stroke(); }
+  cx.restore();
+  if (topo != null && topo > sx) { const t = sin + (topo - sx) / (w - sx - dx) * F; let m = null; for (const p of val) if (!m || Math.abs(p.t - t) < Math.abs(m.t - t)) m = p;
+    if (m) { cx.strokeStyle = C("--testo2"); cx.lineWidth = 1; cx.beginPath(); cx.moveTo(X(m.t), su); cx.lineTo(X(m.t), h - gi); cx.stroke(); $("lettura").textContent = `${it(ora - m.t, 1)} s fa: ${it(m.u, 1)} a.u.`; } }
+}
+// ---------- Avvio ----------
+(async () => {                                // dove sono i clienti: cartella gia' scelta, memoria del browser, o ancora da decidere
+  let h = null; try { h = await txA("kv", "readonly", s => s.get("cartella")); } catch { }
+  if (h && h !== "interno" && CARTELLE) { try { if (await h.queryPermission({ mode: "readwrite" }) === "granted") return await preparaApertura(new DiscoCartella(h)); } catch { } $("bRiapri").textContent = `Apri l'archivio «${h.name}»`; return mostraArchivio("aRiapri"); }
+  if (h === "interno" || !CARTELLE) return usaInterno(); mostraArchivio("aScegli");
+})();
+mostraCal(); mostraProve(); mostraAvvisi(); sincronizza(); scegliModo("monitor"); disegna();
+if (!navigator.serial) $("bUsb").hidden = true;
+if (IOS && !navigator.bluetooth) avvisa(NO_BT_IOS);
+if (window.top !== window) avvisa("La pagina è aperta dentro un'anteprima, che non può usare Bluetooth né USB. Scarica il file sul PC e aprilo con Chrome o Edge.");
+window.respiroPronto = true;
+})();
+</script>
+</body>
+</html>
