@@ -38,7 +38,11 @@ td{white-space:nowrap}td:first-child{white-space:normal}table.sx th,table.sx td{
 .modi{display:flex;flex-wrap:wrap;gap:6px}.modi button[aria-pressed=true]{background:var(--bott);border-color:var(--bott);color:#fff}
 .cursore{padding:10px 0;border-top:1px solid var(--linea)}.cursore .testa{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.cursore .testa b{margin-right:auto}
 .zona{position:relative;height:7px;border-radius:4px;background:var(--linea);margin:2px 8px 0}.zona i{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--ok)}
-#misuratore{position:relative;height:26px;border-radius:6px;background:var(--linea);margin:10px 0}#misuratore i{position:absolute;top:0;bottom:0;background:var(--ok);opacity:.55}#misuratore b{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;border-radius:2px;background:var(--testo)}
+#misuratore{position:relative;height:26px;border-radius:6px;background:var(--linea);margin:10px 0}#misuratore i{position:absolute;top:0;bottom:0;background:var(--ok);opacity:.55}#misuratore b{position:absolute;top:-5px;bottom:-5px;width:6px;margin-left:-3px;border-radius:3px;background:var(--testo)}
+#misuratore u{position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed var(--sup);margin-left:-1px}#misuratore s{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--testo2)}.estremi span:last-child{text-align:right}.estremi{display:grid;grid-template-columns:1fr auto 1fr;margin:-6px 0 8px}#tValore{font-size:18px;font-weight:600}#bTMisura{min-height:48px;padding-inline:20px}
+td .azioni{display:inline-flex;gap:6px}.canc{color:var(--err)}
+@media (max-width:640px){#cSedute thead{display:none}#cSedute table,#cSedute tbody{display:block}#cSedute tr{display:grid;grid-template:"n tipo az" auto "n data az" auto "n dur az" auto/28px minmax(0,1fr) auto;gap:0 6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--linea)}#cSedute td{border:0;padding:1px 0;text-align:left;white-space:normal;color:var(--testo2);font-size:13.5px}
+#cSedute td:nth-child(1){grid-area:n;color:var(--testo);font-size:15px}#cSedute td:nth-child(2){grid-area:data}#cSedute td:nth-child(3){grid-area:tipo;color:var(--testo);font-size:15px;font-weight:600}#cSedute td:nth-child(4){grid-area:dur}#cSedute td:nth-child(5){display:none}#cSedute td:nth-child(6){grid-area:az}#cSedute td button{min-height:44px;font-size:15px}}
 [hidden]{display:none!important}
 #onda{position:relative}#colonna{display:none}
 #barraFase{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:0 0 8px}#barraFase .sp{margin-right:auto}#barraFase b{font-variant-numeric:tabular-nums}
@@ -70,7 +74,7 @@ body.monitor #colonna{display:flex;flex-direction:column;justify-content:space-e
 <main>
 <header>
   <button id="bIndietro" hidden>← Clienti</button>
-  <h1>Monitor respiro <small class="et">versione 9.3</small></h1>
+  <h1>Monitor respiro <small class="et">versione 9.4</small></h1>
   <span id="stato" class="stato" role="status">Fascia non collegata</span>
   <span id="batteria" class="et" role="status" hidden><svg width="26" height="13" viewBox="0 0 26 13" aria-hidden="true" style="vertical-align:-2px"><rect x=".75" y=".75" width="21.5" height="11.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="23.5" y="4" width="2" height="5" rx="1" fill="currentColor"/><rect id="batPieno" x="3" y="3" width="17" height="7" rx="1"/></svg> <span id="batTesto"></span></span>
   <button id="bBle" class="pr">Collega la fascia</button>
@@ -145,7 +149,7 @@ body.monitor #colonna{display:flex;flex-direction:column;justify-content:space-e
     <h2 id="sTitolo" style="font-size:18px"></h2>
     <div id="sRiepilogo"></div>
     <label class="et">Note<textarea id="sNote" maxlength="4000"></textarea></label>
-    <div class="riga"><button id="bSalvaNote" class="pr">Salva le note</button><button id="bSGrezzo">Scarica tracciato</button><button id="bSRespiri">Scarica respiri</button><button id="bEliminaSeduta">Elimina la seduta</button></div>
+    <div class="riga"><button id="bSalvaNote" class="pr">Salva le note</button><button id="bSGrezzo">Scarica tracciato</button><button id="bSRespiri">Scarica respiri</button><button id="bEliminaSeduta" class="canc">Elimina la seduta</button></div>
   </section>
   <section class="scheda">
     <div class="riga" style="margin-top:0"><h2 class="sp" style="margin-bottom:0">Tracciato</h2><label class="et">Finestra <select id="rFin"><option value="30">30 s</option><option value="60" selected>1 min</option><option value="180">3 min</option><option value="600">10 min</option><option value="0">tutta la seduta</option></select></label></div>
@@ -234,10 +238,14 @@ body.monitor #colonna{display:flex;flex-direction:column;justify-content:space-e
   <div class="riga"><label><input type="checkbox" id="iAssesta"> 1 minuto di assestamento dopo Start</label></div><div id="nAssesta" class="nota"></div>
   <div class="riga"><button id="bTens">Controllo tensione</button><span id="sTens" class="stato"></span></div>
   <div id="tensione" hidden>
-    <p id="tTesto" class="nota"></p>
-    <div id="misuratore" aria-hidden="true"><i></i><b></b></div>
-    <div id="tValore" class="stato"></div>
-    <div class="riga"><button id="bTAvanti" class="pr">Ora un respiro profondo</button><button id="bTChiudi">Chiudi</button></div>
+    <p id="tTesto"><b>Per chi regola la fascia.</b> Lascia respirare la persona normalmente, senza chiederle nulla. Osserva l'addome: quando finisce un'espirazione naturale, prima che inspiri di nuovo, premi il pulsante. Se il segno è a sinistra del centro stringi, se è a destra allenta. Poi aspetta un paio di respiri e misura ancora.</p>
+    <div id="misuratore" aria-hidden="true"><i id="tZona"></i><u></u><s id="tVivo" hidden></s><b id="tSegno" hidden></b></div>
+    <div class="estremi et"><span>più lenta</span><span>centro</span><span>più stretta</span></div>
+    <div id="tValore" class="stato" role="status"></div>
+    <div id="tPrima" class="nota"></div>
+    <div class="riga"><button id="bTMisura" class="pr">Fine espirazione: misura</button><button id="bTChiudi">Fatto</button></div>
+    <p class="nota">Linea sottile: respiro in diretta. Segno scuro: valore misurato da te.</p>
+    <p id="tRif" class="nota"></p>
   </div>
 </section>
 <details class="scheda" id="sAvvisi"><summary><b>Avvisi</b> <span id="nAvvisiBreve" class="et"></span></summary>
@@ -786,7 +794,7 @@ function mostraCliente() {
   $("cBase").replaceChildren(b.length ? tabella(["Data", "Atti/min", "Insp. s", "Esp. s", "Insp : esp", "Ampiezza, a.u.", "Respiri"], b.map(s => [data(s.inizio) + segno(s) + (s.baseline.affidabile ? "" : " · pochi respiri puliti"), it(s.baseline.fr, 1), it(s.baseline.tI, 1), it(s.baseline.tE, 1), rapporto(s.baseline.tI, s.baseline.tE), it(s.baseline.amp, 1), String(s.baseline.n)])) : vuoto("Non ancora misurata. Apri una nuova seduta e scegli Baseline: dura 4 minuti."));
   if (b.length > 1) $("cBase").append(vuoto("Frequenza e tempi si confrontano tra date diverse. L'ampiezza dipende anche da come è messa la fascia."));
   const m = c.sedute.filter(s => s.minmax); $("cMinMax").replaceChildren(m.length ? tabella(["Data", "Minimo", "Tipico", "Massimo", "Massimo / tipico"], m.map(s => [data(s.inizio) + segno(s), it(s.minmax.min, 1), it(s.minmax.tipica, 1), it(s.minmax.max, 1), it(100 * s.minmax.max / s.minmax.tipica, 0) + "%"])) : vuoto("Non ancora misurato."));
-  $("cSedute").replaceChildren(c.sedute.length ? tabella(["N.", "Data", "Tipo", "Durata", "Atti/min", ""], c.sedute.map(s => { const x = el("button", "Apri"); x.setAttribute("aria-label", `Apri la seduta ${s.numero}`); x.onclick = () => apriSeduta(s); return [String(s.numero), data(s.inizio), TIPI[s.tipo] + segno(s) + (s.completo ? "" : ", interrotta"), minuti(s.durata), it(s.medie && s.medie.fr, 1), x]; })) : vuoto("Ancora nessuna seduta."));
+  $("cSedute").replaceChildren(c.sedute.length ? tabella(["N.", "Data", "Tipo", "Durata", "Atti/min", ""], c.sedute.map(s => { const x = el("button", "Apri"); x.setAttribute("aria-label", `Apri la seduta ${s.numero}`); x.onclick = () => apriSeduta(s); const y = el("button", "Elimina"); y.className = "canc"; y.setAttribute("aria-label", `Elimina la seduta ${s.numero}`); y.onclick = () => eliminaSeduta(s); const az = el("span", null, [x, y]); az.className = "azioni"; return [String(s.numero), data(s.inizio), TIPI[s.tipo] + segno(s) + (s.completo ? "" : ", interrotta"), minuti(s.durata), it(s.medie && s.medie.fr, 1), az]; })) : vuoto("Ancora nessuna seduta."));
 }
 $("bEliminaCliente").onclick = async () => { const c = cliente; if (!confirm(`Elimino ${nomeDi(c)} e tutte le sue ${c.sedute.length} sedute? Non si può annullare.`)) return;
   try { await cambiaRegistro(r => { delete r.clienti[c.codice]; }); await arc.disco.scrivi("anagrafica.copia.json", await arc.disco.leggi("anagrafica.json")); await arc.disco.elimina(cartellaDi(c.codice)); cliente = null; mostraClienti(); vai("home"); } catch (e) { avvisa("Eliminazione non riuscita: " + e.message); } };
@@ -870,7 +878,14 @@ async function scriviSeduta(s) { const { cartella, ...dati } = s; await arc.disc
 $("bSalvaNote").onclick = async () => { seduta.note = $("sNote").value; try { await scriviSeduta(seduta); $("bSalvaNote").textContent = "Salvate"; setTimeout(() => $("bSalvaNote").textContent = "Salva le note", 1500); } catch (e) { avvisa("Note non salvate: " + e.message); } };
 const scaricaSalvato = async k => { const s = seduta; try { const t = await arc.disco.leggi(`${s.cartella}/${s.file[k]}`); if (t == null) return avvisa("Il file non c'è più."); await scarica(s.file[k], t); } catch (e) { avvisa("File non leggibile: " + e.message); } };
 $("bSGrezzo").onclick = () => scaricaSalvato("tracciato"); $("bSRespiri").onclick = () => scaricaSalvato("respiri");
-$("bEliminaSeduta").onclick = async () => { if (!confirm(`Elimino la seduta ${seduta.numero}? Non si può annullare.`)) return; try { await arc.disco.elimina(seduta.cartella); await apriCliente(cliente.codice); } catch (e) { avvisa("Eliminazione non riuscita: " + e.message); } };
+async function eliminaSeduta(s) {            // dallo storico o dalla pagina della seduta
+  const c = cliente, y = vista0 === "cliente" ? scrollY : 0; if (!c || !confirm(`Elimino la seduta ${s.numero} (${TIPI[s.tipo]}, ${data(s.inizio)})? Spariscono tracciato, respiri e note. Non si può annullare.` + (s === ultimaBaseline() ? (baselineDi(c).length > 1 ? " È la baseline usata per gli obiettivi: varrà la precedente." : " È l'unica baseline di questo cliente.") : ""))) return;
+  try { await arc.disco.elimina(s.cartella); } catch (e) { return avvisa("Eliminazione non riuscita: " + e.message); }
+  if (ultima && ultima.meta.codice === c.codice && ultima.meta.seduta === s.numero) { ultima = null; $("fine").hidden = true; await tx("readwrite", (b, x) => { b.clear(); x.delete("corrente"); }).catch(() => { }); }   // era l'ultima registrata: via anche la copia di sicurezza
+  oggi.delete(chiaveOggi(c.codice, !!s.simulata, new Date(s.inizio))); kOggi = null;   // il riferimento di oggi si ricalcola dalle sedute rimaste
+  await apriCliente(c.codice); scrollTo(0, y);
+}
+$("bEliminaSeduta").onclick = () => eliminaSeduta(seduta);
 
 // ---------- Viste ----------
 let vista0 = "home", vistaPrima = "home";
@@ -912,7 +927,7 @@ function dOggi() { const sim = !!simulata(), m = oggi.get(kOggi); if (m) return 
   const r = v.find(s => s.rifOggi); return { rif: r ? r.rifOggi : null }; }
 function sincronizza() {                      // cambia cliente, giorno o fascia: vale un altro riferimento
   if (reg) return; const k = chiaveOggi(cliente ? cliente.codice : "senza-codice", simulata()); let d;
-  if (k !== kOggi) { kOggi = k; assestaMano = null; liberoSi = true; assestaOra = null; d = dOggi(); mettiRif(d && d.rif && Math.abs(d.rif.zero - cal.zero) < 0.01 ? d.rif : null); } else d = dOggi();
+  if (k !== kOggi) { kOggi = k; assestaMano = null; liberoSi = true; assestaOra = null; tensione = null; d = dOggi(); mettiRif(d && d.rif && Math.abs(d.rif.zero - cal.zero) < 0.01 ? d.rif : null); } else d = dOggi();
   const v = assestaMano == null ? !d : assestaMano; $("iAssesta").checked = v; $("nAssesta").textContent = d ? "Già fatto oggi. Rimetti la spunta se hai tolto o spostato la fascia." : "Serve solo alla prima registrazione di oggi. Si può saltare anche mentre è in corso.";
   if (v !== assestaOra) { assestaOra = v; spiega(); }
 }
@@ -1163,25 +1178,26 @@ function mostraCal() {
 }
 
 // ---------- Controllo della tensione ----------
-let tens = null, tensione = null;             // tensione: ultimo controllo riuscito, finisce nella seduta
+// Il momento lo sceglie il terapeuta: a ogni pressione si legge la distanza di quell'istante, senza stime automatiche.
+// Zona verde da 1,04 a 1,30 volte la distanza a fascia tolta: attorno ai valori delle registrazioni riuscite (1,06-1,20).
+const T_LO = 1.04, T_HI = 1.30, T_MEZZO = (T_LO + T_HI) / 2, T_SCALA = 0.3;   // la barra va da centro - 0,3 a centro + 0,3
+let tens = null, tensione = null;             // tensione: ultima misura, finisce nella seduta
 const quantile = (v, p) => { const o = [...v].sort((a, b) => a - b); return o[Math.min(o.length - 1, p * o.length | 0)]; };
+const posTens = d => Math.max(0, Math.min(100, 50 + 50 * (d / cal.d0 - T_MEZZO) / T_SCALA)) + "%", tensVivo = () => !!chiudi && !erroreSensore && ultimiMv.length >= 30 && performance.now() / 1000 - ultimoArrivo < 1.5;
+const distanzaOra = n => distanzaMm(mediana(ultimiMv.slice(-n)), cal);
+function giudizioTens(d) { const r = d / cal.d0, k = (T_HI - T_LO) / 6;
+  return r < T_LO ? ["att", "troppo lenta, stringi"] : r > T_HI ? ["att", "troppo stretta, allenta"] : r < T_MEZZO - k ? ["ok", "va bene; per centrarla stringi appena"] : r > T_MEZZO + k ? ["ok", "va bene; per centrarla allenta appena"] : ["ok", "al centro, va bene"]; }
 function tensioneChiudi() { tens = null; $("tensione").hidden = true; $("bTens").hidden = false; }
 $("bTChiudi").onclick = tensioneChiudi;
-$("bTens").onclick = () => { if (!chiudi) return avvisa("Collega prima la fascia."); if (!cal.metodo && !simulata()) return avvisa("Imposta prima lo zero del sensore, in Impostazioni: senza, la distanza non è attendibile."); avvisa(""); tens = { passo: 1 }; $("tensione").hidden = false; $("bTens").hidden = true;
-  const m = $("misuratore"), P = d => 100 * (d / cal.d0 - 0.9) / 1.1; m.firstElementChild.style.left = P(cal.d0 * 1.04) + "%"; m.firstElementChild.style.right = 100 - P(cal.d0 * 1.5) + "%"; };
-$("bTAvanti").onclick = () => { if (!tens) return; if (tens.passo === 1) { tens = { passo: 2, t0: tOra, riposo: tens.riposo, v: [] }; } else if (tens.passo === 3) tensioneChiudi(); };
-function avanzaTensione() {
-  if (!tens) return; if (!chiudi) return tensioneChiudi(); if (ultimiMv.length < 300) { $("tValore").textContent = "Aspetto il segnale…"; return; }
-  const mm = ultimiMv.map(x => distanzaMm(x, cal)), rip = quantile(mm, 0.1), ora = mm[mm.length - 1], lo = cal.d0 * 1.04, hi = cal.d0 * 1.5, b = $("misuratore").lastElementChild, st = (c, t) => { $("tValore").className = "stato " + c; $("tValore").textContent = t; };
-  b.style.left = Math.max(0, Math.min(100, 100 * ((tens.passo === 1 ? rip : ora) / cal.d0 - 0.9) / 1.1)) + "%";
-  if (tens.passo === 1) { tens.riposo = rip; $("bTAvanti").hidden = false; $("bTAvanti").textContent = "Ora un respiro profondo"; $("bTAvanti").disabled = !(rip >= lo && rip <= hi);
-    $("tTesto").textContent = "1. Chiedi un respiro normale e regola la fascia finché la barra scura è nella zona verde. A destra è più stretta. Il valore si aggiorna in pochi secondi.";
-    st(rip < lo ? "att" : rip > hi ? "att" : "ok", `${it(rip, 1)} mm a fine espirazione: ` + (rip < lo ? "lenta, stringi un po'" : rip > hi ? "troppo stretta, allenta un po'" : "va bene")); }
-  else if (tens.passo === 2) { const p = tOra - tens.t0; tens.v.push(ora); $("tTesto").textContent = "2. Un'inspirazione profonda, poi espira del tutto."; $("bTAvanti").hidden = true; st("att", `${Math.max(0, Math.ceil(15 - p))} s`);
-    if (p >= 15) { const max = quantile(tens.v, 0.99), min = quantile(tens.v, 0.01), so = K_TEORICA * campo(max), vicino = cal.k * campo(min) > 700; tens.passo = 3; $("bTAvanti").hidden = false; $("bTAvanti").disabled = false; $("bTAvanti").textContent = "Fatto"; $("tTesto").textContent = "Controllo finito.";
-      if (max / tens.riposo < 1.03) st("att", "Non ho visto un respiro profondo: chiudi e ripeti."); else if (so < 40) st("att", `Nel respiro profondo il magnete arriva a ${it(max, 1)} mm: segnale troppo debole, allenta un po' e ripeti.`); else if (vicino) st("att", "Nell'espirazione profonda il magnete è troppo vicino: stringi un po' e ripeti.");
-      else { tensione = { riposo_mm: tens.riposo, profondo_mm: max, quando: new Date().toISOString() }; st("ok", `Va bene: ${it(tens.riposo, 1)} mm a riposo, ${it(max, 1)} mm nel respiro profondo.`); } } }
-}
+$("bTens").onclick = () => { if (!chiudi) return avvisa("Collega prima la fascia."); if (!cal.metodo && !simulata()) return avvisa("Imposta prima lo zero del sensore, in Impostazioni: senza, la distanza non è attendibile."); avvisa(""); tens = { valori: [], premuto: null }; $("tensione").hidden = false; $("bTens").hidden = true;
+  $("tZona").style.left = posTens(cal.d0 * T_LO); $("tZona").style.right = 100 - parseFloat(posTens(cal.d0 * T_HI)) + "%"; $("tSegno").hidden = true; $("tValore").className = "stato"; $("tValore").textContent = "Ancora nessuna misura"; $("tPrima").textContent = "";
+  $("tRif").textContent = `La zona verde va da ${it(cal.d0 * T_LO, 1)} a ${it(cal.d0 * T_HI, 1)} mm. Parte dalla distanza a fascia tolta, ${it(cal.d0, 1)} mm: se hai cambiato sensore o magnete, rimisurala in Impostazioni.`; };
+$("bTMisura").onpointerdown = () => { if (tens) tens.premuto = tensVivo() ? { d: distanzaOra(30), t: performance.now() } : null; };   // vale l'istante del tocco, non quello del rilascio
+$("bTMisura").onclick = () => { if (!tens) return; const p = tens.premuto; tens.premuto = null; if (!tensVivo()) return avvisa("Non arrivano dati dalla fascia: aspetta che il segnale torni."); avvisa("");
+  const d = p && performance.now() - p.t < 1500 ? p.d : distanzaOra(30), [c, t] = giudizioTens(d); tens.valori.push(d); tensione = { riposo_mm: d, quando: new Date().toISOString() };
+  $("tSegno").hidden = false; $("tSegno").style.left = posTens(d); $("tValore").className = "stato " + c; $("tValore").textContent = `${it(d, 1)} mm: ${t}`; const v = tens.valori.slice(-4, -1).reverse(); $("tPrima").textContent = v.length ? "Misure precedenti: " + v.map(x => it(x, 1)).join(" · ") + " mm" : ""; };
+function avanzaTensione() { if (!tens) return; if (!chiudi) return tensioneChiudi(); $("bTMisura").disabled = !tensVivo(); }
+function lineaTensione() { if (!tens) return; const v = tensVivo(); $("tVivo").hidden = !v; if (v) $("tVivo").style.left = posTens(distanzaOra(10)); }   // segue il respiro in diretta
 
 // ---------- Programmi e obiettivi ----------
 let modo = "monitor"; const bio = { durata: 20, fr: 70, amp: 100, rapportoSi: false, rapporto: 1.5, indice: false, tolleranza: 15, fonte: "baseline", ...ricordo("respiro.bio", {}) };
@@ -1345,7 +1361,7 @@ setInterval(() => { sincronizza();
   let sg = "";                                // solo se il segnale non va bene
   if (chiudi && ultimiMv.length >= 300 && !muto) { const m = mediana(ultimiMv), o = quantile(ultimiMv.map(x => Math.abs(x - cal.zero)), 0.9);
     if (m < 100 || m > 3200) sg = `Segnale a ${it(m, 0)} mV: sensore scollegato o filo in corto.`; else if (o < 100) sg = "Segnale debole: il magnete è lontano. Allenta un po' la fascia e fai il controllo tensione."; else if (o > 700) sg = "Magnete troppo vicino al sensore. Stringi un po' la fascia e fai il controllo tensione."; else if (!cal.metodo && !simulata()) sg = "Zero del sensore non impostato su questo dispositivo: apri Impostazioni e scrivilo, basta una volta."; }
-  $("nSegnale").hidden = !sg; $("nSegnale").textContent = sg; $("sTens").className = "stato " + (tensione ? "ok" : ""); $("sTens").textContent = tensione ? `fatto: ${it(tensione.riposo_mm, 1)} mm a riposo` : "facoltativo, prima di Start"; $("sTens").hidden = !!tens || !!reg;
+  $("nSegnale").hidden = !sg; $("nSegnale").textContent = sg; $("sTens").className = "stato " + (tensione ? giudizioTens(tensione.riposo_mm)[0] : ""); $("sTens").textContent = tensione ? `misurata: ${it(tensione.riposo_mm, 1)} mm a fine espirazione` : "facoltativo, prima di Start"; $("sTens").hidden = !!tens || !!reg;
   avanzaTensione(); avanzaDistanza(); mostraFase(); adatta(); if (reg && reg.prot.finito) fermaReg(true);
   const st = $("stato").className, prob = !/ ok/.test(st); $("cStato").className = prob ? st : reg ? "stato err" : "stato"; $("cStato").hidden = !prob && !reg;   // in modalita' monitor: solo problemi o registrazione
   const n = reg ? tOra - reg.t0 : 0; $("cStato").textContent = prob ? $("stato").textContent : reg ? "Registro " + minuti(n) : "";
@@ -1388,7 +1404,7 @@ function adesso() {
 const tela = $("tela"), cx = tela.getContext("2d"); let topo = null, lim = null;
 tela.onpointermove = e => { topo = e.offsetX; }; tela.onpointerleave = () => { topo = null; $("lettura").textContent = ""; };
 function disegna() {
-  requestAnimationFrame(disegna); if (vista0 !== "monitor") return;
+  requestAnimationFrame(disegna); if (vista0 !== "monitor") return; lineaTensione();
   const w = tela.clientWidth, h = tela.clientHeight, r = devicePixelRatio; if (tela.width !== (w * r | 0) || tela.height !== (h * r | 0)) { tela.width = w * r | 0; tela.height = h * r | 0; }
   const css = getComputedStyle(document.documentElement), C = n => css.getPropertyValue(n).trim(); cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, w, h); cx.font = "12px system-ui, sans-serif";
   const segui = reg && reg.prot.fase === "training" && !reg.prot.finito, ora = tOra == null ? 0 : adesso(), F = finestra, fut = segui ? 0.35 * F : 0, sin = ora - F + fut, sx = 40, dx = 12, su = 18, gi = 24, X = t => sx + (t - sin) / F * (w - sx - dx);
