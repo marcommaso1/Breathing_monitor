@@ -74,7 +74,7 @@ body.monitor #colonna{display:flex;flex-direction:column;justify-content:space-e
 <main>
 <header>
   <button id="bIndietro" hidden>← Clienti</button>
-  <h1>Monitor respiro <small class="et">versione 9.4</small></h1>
+  <h1>Monitor respiro <small class="et">versione 0.9</small></h1>
   <span id="stato" class="stato" role="status">Fascia non collegata</span>
   <span id="batteria" class="et" role="status" hidden><svg width="26" height="13" viewBox="0 0 26 13" aria-hidden="true" style="vertical-align:-2px"><rect x=".75" y=".75" width="21.5" height="11.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="23.5" y="4" width="2" height="5" rx="1" fill="currentColor"/><rect id="batPieno" x="3" y="3" width="17" height="7" rx="1"/></svg> <span id="batTesto"></span></span>
   <button id="bBle" class="pr">Collega la fascia</button>
@@ -238,13 +238,13 @@ body.monitor #colonna{display:flex;flex-direction:column;justify-content:space-e
   <div class="riga"><label><input type="checkbox" id="iAssesta"> 1 minuto di assestamento dopo Start</label></div><div id="nAssesta" class="nota"></div>
   <div class="riga"><button id="bTens">Controllo tensione</button><span id="sTens" class="stato"></span></div>
   <div id="tensione" hidden>
-    <p id="tTesto"><b>Per chi regola la fascia.</b> Lascia respirare la persona normalmente, senza chiederle nulla. Osserva l'addome: quando finisce un'espirazione naturale, prima che inspiri di nuovo, premi il pulsante. Se il segno è a sinistra del centro stringi, se è a destra allenta. Poi aspetta un paio di respiri e misura ancora.</p>
+    <p id="tTesto"><b>Per chi regola la fascia.</b> Lascia respirare la persona normalmente, senza chiederle nulla. A ogni respiro il punto più basso viene misurato da solo, appena inizia l'inspirazione. Se il segno è a sinistra del centro stringi, se è a destra allenta. Poi aspetta due o tre respiri naturali e guarda se i valori restano vicini.</p>
     <div id="misuratore" aria-hidden="true"><i id="tZona"></i><u></u><s id="tVivo" hidden></s><b id="tSegno" hidden></b></div>
     <div class="estremi et"><span>più lenta</span><span>centro</span><span>più stretta</span></div>
     <div id="tValore" class="stato" role="status"></div>
     <div id="tPrima" class="nota"></div>
-    <div class="riga"><button id="bTMisura" class="pr">Fine espirazione: misura</button><button id="bTChiudi">Fatto</button></div>
-    <p class="nota">Linea sottile: respiro in diretta. Segno scuro: valore misurato da te.</p>
+    <div class="riga"><button id="bTChiudi" class="pr">Fatto</button></div>
+    <p class="nota">Linea sottile: respiro in diretta. Segno scuro: fine dell'ultima espirazione.</p>
     <p id="tRif" class="nota"></p>
   </div>
 </section>
@@ -439,6 +439,29 @@ class Rilevatore {
     const tB = media(v.map(r => r.tB)), m = k => v.length >= MIN_RESPIRI ? media(v.map(r => r[k])) : NaN;   // tutte medie degli ultimi 5
     return { n: this.respiri.filter(r => r.valido).length, k: v.length, fr: 60 / m("tB"), amp: m("amp"), ampmV: m("ampmV"), tI: m("tI"), tE: m("tE"), ultimo: v[v.length - 1],
       fermo: t - v[v.length - 1].fine > Math.max(2.5 * tB, 10) };
+  }
+}
+
+// Fine espirazione per il controllo della tensione: il punto piu' basso di ogni respiro, dato appena il segnale risale.
+// Non usa filtri lunghi ne' medie tra respiri. Se dopo un'esitazione il segnale scende ancora, il valore viene corretto (nuovo = false).
+class FineEspirazione {
+  constructor() { this.azzera(); }
+  azzera() { this.v = []; this.n = 0; this.esc = 0; this.t = null; this.giu = true; this.min = this.max = null; this.alto = null; this.ultimo = null; }
+  aggiungi(t, u) {
+    if (this.t != null && (t - this.t > 0.3 || t <= this.t)) this.azzera(); this.t = t;
+    this.v.push({ t, u }); while (this.v[0].t < t - 10) this.v.shift();
+    if (this.min == null) { this.min = this.max = this.alto = u; return null; }
+    if (this.n++ % 10 === 0) { let a = Infinity, b = -Infinity; for (const p of this.v) { if (p.u < a) a = p.u; if (p.u > b) b = p.u; } this.esc = b - a; }
+    const h = Math.max(0.4, 0.15 * this.esc);
+    if (this.giu) {
+      if (u < this.min) this.min = u;
+      if (u > this.min + h) {                // risale: l'espirazione e' finita
+        const scesa = this.alto - this.min; this.giu = false; this.max = u;
+        if (scesa >= Math.max(0.8, 0.3 * this.esc)) { this.ultimo = this.min; this.alto = u; return { u: this.min, nuovo: true }; }
+        if (this.ultimo != null && this.min < this.ultimo) { this.ultimo = this.min; return { u: this.min, nuovo: false }; }
+      }
+    } else { if (u > this.max) this.max = u; if (this.max > this.alto) this.alto = this.max; if (u < this.max - h) { this.giu = true; this.min = u; } }
+    return null;
   }
 }
 
@@ -941,7 +964,7 @@ function misura(mV, ms) {
   if (raccolta) { raccolta.v.push(mV); if (raccolta.v.length >= raccolta.n) { const r = raccolta; raccolta = null; r.fine(r.v); } }
   const u = espansione(mV, cal);
   medie.push(u); if (medie.length > 20) medie.shift();          // 0,2 s: basta a pulire la linea, ritardo 0,1 s
-  vista.push({ t: t - (medie.length - 1) / 2 / FC, u: media(medie) });
+  vista.push({ t: t - (medie.length - 1) / 2 / FC, u: media(medie) }); if (tens && !daMemoria) misuraTensione(t, media(medie));
   while (vista.length && vista[0].t < t - FIN - 1) vista.shift();
   while (segni.length && segni[0].t < t - FIN - 1) segni.shift();
   while (eventiVista.length && eventiVista[0].t < t - FIN - 1) eventiVista.shift();
@@ -1178,7 +1201,7 @@ function mostraCal() {
 }
 
 // ---------- Controllo della tensione ----------
-// Il momento lo sceglie il terapeuta: a ogni pressione si legge la distanza di quell'istante, senza stime automatiche.
+// A ogni respiro si legge da solo il punto piu' basso: vale il singolo respiro, senza medie.
 // Zona verde da 1,04 a 1,30 volte la distanza a fascia tolta: attorno ai valori delle registrazioni riuscite (1,06-1,20).
 const T_LO = 1.04, T_HI = 1.30, T_MEZZO = (T_LO + T_HI) / 2, T_SCALA = 0.3;   // la barra va da centro - 0,3 a centro + 0,3
 let tens = null, tensione = null;             // tensione: ultima misura, finisce nella seduta
@@ -1189,14 +1212,15 @@ function giudizioTens(d) { const r = d / cal.d0, k = (T_HI - T_LO) / 6;
   return r < T_LO ? ["att", "troppo lenta, stringi"] : r > T_HI ? ["att", "troppo stretta, allenta"] : r < T_MEZZO - k ? ["ok", "va bene; per centrarla stringi appena"] : r > T_MEZZO + k ? ["ok", "va bene; per centrarla allenta appena"] : ["ok", "al centro, va bene"]; }
 function tensioneChiudi() { tens = null; $("tensione").hidden = true; $("bTens").hidden = false; }
 $("bTChiudi").onclick = tensioneChiudi;
-$("bTens").onclick = () => { if (!chiudi) return avvisa("Collega prima la fascia."); if (!cal.metodo && !simulata()) return avvisa("Imposta prima lo zero del sensore, in Impostazioni: senza, la distanza non è attendibile."); avvisa(""); tens = { valori: [], premuto: null }; $("tensione").hidden = false; $("bTens").hidden = true;
-  $("tZona").style.left = posTens(cal.d0 * T_LO); $("tZona").style.right = 100 - parseFloat(posTens(cal.d0 * T_HI)) + "%"; $("tSegno").hidden = true; $("tValore").className = "stato"; $("tValore").textContent = "Ancora nessuna misura"; $("tPrima").textContent = "";
+$("bTens").onclick = () => { if (!chiudi) return avvisa("Collega prima la fascia."); if (!cal.metodo && !simulata()) return avvisa("Imposta prima lo zero del sensore, in Impostazioni: senza, la distanza non è attendibile."); avvisa(""); tens = { valori: [], f: new FineEspirazione(), quando: performance.now() }; $("tensione").hidden = false; $("bTens").hidden = true;
+  $("tZona").style.left = posTens(cal.d0 * T_LO); $("tZona").style.right = 100 - parseFloat(posTens(cal.d0 * T_HI)) + "%"; $("tSegno").hidden = true; $("tValore").className = "stato"; $("tValore").textContent = "In attesa della prima fine espirazione"; $("tPrima").textContent = "";
   $("tRif").textContent = `La zona verde va da ${it(cal.d0 * T_LO, 1)} a ${it(cal.d0 * T_HI, 1)} mm. Parte dalla distanza a fascia tolta, ${it(cal.d0, 1)} mm: se hai cambiato sensore o magnete, rimisurala in Impostazioni.`; };
-$("bTMisura").onpointerdown = () => { if (tens) tens.premuto = tensVivo() ? { d: distanzaOra(30), t: performance.now() } : null; };   // vale l'istante del tocco, non quello del rilascio
-$("bTMisura").onclick = () => { if (!tens) return; const p = tens.premuto; tens.premuto = null; if (!tensVivo()) return avvisa("Non arrivano dati dalla fascia: aspetta che il segnale torni."); avvisa("");
-  const d = p && performance.now() - p.t < 1500 ? p.d : distanzaOra(30), [c, t] = giudizioTens(d); tens.valori.push(d); tensione = { riposo_mm: d, quando: new Date().toISOString() };
-  $("tSegno").hidden = false; $("tSegno").style.left = posTens(d); $("tValore").className = "stato " + c; $("tValore").textContent = `${it(d, 1)} mm: ${t}`; const v = tens.valori.slice(-4, -1).reverse(); $("tPrima").textContent = v.length ? "Misure precedenti: " + v.map(x => it(x, 1)).join(" · ") + " mm" : ""; };
-function avanzaTensione() { if (!tens) return; if (!chiudi) return tensioneChiudi(); $("bTMisura").disabled = !tensVivo(); }
+function misuraTensione(t, u) {               // chiamata a ogni misura, a pannello aperto
+  const e = tens.f.aggiungi(t, u); if (!e) return; const d = 5 * Math.exp(e.u / 100), [c, g] = giudizioTens(d);
+  if (e.nuovo) tens.valori.push(d); else tens.valori[tens.valori.length - 1] = d; tens.quando = performance.now(); tens.vuoto = false; tensione = { riposo_mm: d, quando: new Date().toISOString() };
+  $("tSegno").hidden = false; $("tSegno").style.left = posTens(d); $("tValore").className = "stato " + c; $("tValore").textContent = `${it(d, 1)} mm: ${g}`; const v = tens.valori.slice(-4, -1).reverse(); $("tPrima").textContent = v.length ? "Respiri precedenti: " + v.map(x => it(x, 1)).join(" · ") + " mm" : ""; }
+function avanzaTensione() { if (!tens) return; if (!chiudi) return tensioneChiudi(); const fermo = performance.now() - tens.quando > 15000;
+  if (!tensVivo()) { $("tValore").className = "stato att"; $("tValore").textContent = "Non arrivano dati dalla fascia"; tens.vuoto = true; } else if (fermo || tens.vuoto) { tens.vuoto = false; if (fermo) { $("tValore").className = "stato att"; $("tValore").textContent = "Nessun respiro riconosciuto da 15 s: la fascia potrebbe essere troppo lenta"; } else { $("tValore").className = "stato"; $("tValore").textContent = "In attesa della prossima fine espirazione"; } } }
 function lineaTensione() { if (!tens) return; const v = tensVivo(); $("tVivo").hidden = !v; if (v) $("tVivo").style.left = posTens(distanzaOra(10)); }   // segue il respiro in diretta
 
 // ---------- Programmi e obiettivi ----------
